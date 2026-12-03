@@ -32,10 +32,6 @@
   .pin-title {
     font-weight: bold;
     color: #1e3a8a;
-    margin-bottom: 6px;
-  }
-  .pin-sub {
-    color: #555;
     margin-bottom: 10px;
   }
   .pin-input {
@@ -93,7 +89,7 @@
   }
   .summary-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px;
     margin-bottom: 8px;
   }
@@ -129,6 +125,17 @@
   .card.highlight {
     background: #dcfce7;
     border-color: #86efac;
+  }
+  .card.grand-card {
+    background: #e0e7ff;
+    border-color: #818cf8;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card.grand-card:active {
+    transform: scale(0.97);
+    background: #c7d2fe;
   }
   .card-title {
     color: #555;
@@ -318,15 +325,23 @@
     gap: 4px;
     text-align: center;
   }
+  .pin-box-group {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 6px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    text-align: left;
+  }
 </style>
 </head>
 <body>
 
 <div class="pin-screen" id="pinScreen">
-  <div class="pin-title">දෛනික ආහාර වියදම් කළමනාකරු</div>
-  <div class="pin-sub">ඇප් එකට ඇතුළු වීමට PIN අංකය ඇතුළත් කරන්න (මූලික PIN: 1234)</div>
+  <div class="pin-title" id="pinScreenTitle">දෛනික ආහාර වියදම් කළමනාකරු</div>
   <input type="password" class="pin-input" id="pinInput" maxlength="8" inputmode="numeric" placeholder="****">
-  <button type="button" onclick="unlockWithPin()">ඇතුළු වන්න</button>
+  <input type="password" class="pin-input" id="pinConfirmInput" maxlength="8" inputmode="numeric" placeholder="Confirm PIN" style="display:none;">
+  <button type="button" id="pinSubmitBtn" onclick="handlePinScreenSubmit()">ඇතුළු වන්න</button>
   <div id="pinMsg" class="msg"></div>
 </div>
 
@@ -341,7 +356,7 @@
       <input type="number" id="dailyBudgetInput" style="width: 55px;" value="600">
     </div>
     <div class="top-actions">
-      <button type="button" class="btn-top" onclick="openPinChangeModal()">PIN වෙනස්</button>
+      <button type="button" class="btn-top" onclick="openPinChangeModal()">PIN Change</button>
       <button type="button" class="btn-lock" onclick="lockApp()">Lock</button>
     </div>
   </div>
@@ -359,6 +374,10 @@
     <div class="card highlight">
       <div class="card-title">අමතර සඳහා ඉතිරි ශේෂය</div>
       <div class="card-val" id="availableBalance">රු. 0.00</div>
+    </div>
+    <div class="card grand-card" id="grandTotalDownloadCard">
+      <div class="card-title">දවසේ මුළු වියදම (JPG)</div>
+      <div class="card-val" id="totalDayGrandAmount">රු. 0.00</div>
     </div>
   </div>
 
@@ -408,17 +427,38 @@
 </div>
 
 <div class="modal-overlay" id="pinChangeModal">
-  <div class="modal-box" style="max-width: 260px; text-align: center;">
-    <div class="modal-title">PIN අංකය වෙනස් කිරීම</div>
-    <div style="margin-bottom: 6px; text-align: left;">
-      <label>දැනට ඇති PIN අංකය</label>
-      <input type="password" id="currentPinInput" maxlength="8" inputmode="numeric">
+  <div class="modal-box" style="max-width: 280px; text-align: center;">
+    <div class="modal-title">PIN & Master PIN සැකසීම</div>
+
+    <div class="pin-box-group">
+      <div style="font-weight:bold; color:#1e3a8a; margin-bottom:4px;">සාමාන්‍ය PIN වෙනස් කිරීම</div>
+      <div style="margin-bottom: 5px;">
+        <label>දැනට ඇති PIN</label>
+        <input type="password" id="currentPinInput" maxlength="8" inputmode="numeric">
+      </div>
+      <div style="margin-bottom: 5px;">
+        <label>නව PIN</label>
+        <input type="password" id="newPinInput" maxlength="8" inputmode="numeric">
+      </div>
+      <div>
+        <label>නව PIN නැවත</label>
+        <input type="password" id="confirmNewPinInput" maxlength="8" inputmode="numeric">
+      </div>
     </div>
-    <div style="margin-bottom: 6px; text-align: left;">
-      <label>නව PIN අංකය</label>
-      <input type="password" id="newPinInput" maxlength="8" inputmode="numeric">
+
+    <div class="pin-box-group">
+      <div style="font-weight:bold; color:#0d9488; margin-bottom:4px;">ආවේණික Master PIN සැකසීම</div>
+      <div style="margin-bottom: 5px;">
+        <label>නව Master PIN</label>
+        <input type="password" id="newMasterPinInput" maxlength="8" inputmode="numeric" placeholder="අවම ඉලක්කම් 4">
+      </div>
+      <div>
+        <label>Master PIN නැවත</label>
+        <input type="password" id="confirmMasterPinInput" maxlength="8" inputmode="numeric" placeholder="නැවත ඇතුළත් කරන්න">
+      </div>
     </div>
-    <button type="button" onclick="saveNewPin()">PIN සුරකින්න</button>
+
+    <button type="button" onclick="savePins()">සුරකින්න</button>
     <div id="pinChangeMsg" class="msg"></div>
     <button type="button" class="btn-cancel" style="margin-top: 6px;" onclick="closePinChangeModal()">වසන්න</button>
   </div>
@@ -603,7 +643,8 @@
   monthSelector.value = currentMonth;
   entryDate.value = currentDate;
 
-  let storedPin = localStorage.getItem('mealAppPinCode') || '1234';
+  let storedPin = localStorage.getItem('mealAppPinCode') || '';
+  let storedMasterPin = localStorage.getItem('mealAppMasterPinCode') || '';
   let isUnlocked = false;
   let appData = JSON.parse(localStorage.getItem('mealBudgetAppV5')) || {};
   let savedAccounts = JSON.parse(localStorage.getItem('mealSavedAccountsV1')) || [];
@@ -613,6 +654,10 @@
   function syncScreenVisibility() {
     const pinScreen = document.getElementById('pinScreen');
     const mainScreen = document.getElementById('mainScreen');
+    const pinConfirm = document.getElementById('pinConfirmInput');
+    const pinBtn = document.getElementById('pinSubmitBtn');
+    const pinTitle = document.getElementById('pinScreenTitle');
+
     if (isUnlocked) {
       pinScreen.style.display = 'none';
       mainScreen.style.display = 'block';
@@ -621,26 +666,63 @@
       mainScreen.style.display = 'none';
       pinScreen.style.display = 'block';
       document.getElementById('pinInput').value = '';
+      pinConfirm.value = '';
+      document.getElementById('pinMsg').textContent = '';
       document.getElementById('actionModal').style.display = 'none';
       document.getElementById('loanModal').style.display = 'none';
       document.getElementById('pinChangeModal').style.display = 'none';
+
+      if (!storedPin && !storedMasterPin) {
+        pinTitle.textContent = 'නව PIN අංකයක් සකසන්න';
+        pinConfirm.style.display = 'block';
+        pinBtn.textContent = 'PIN සකසා ඇතුළු වන්න';
+      } else {
+        pinTitle.textContent = 'දෛනික ආහාර වියදම් කළමනාකරු';
+        pinConfirm.style.display = 'none';
+        pinBtn.textContent = 'ඇතුළු වන්න';
+      }
     }
   }
 
-  function unlockWithPin() {
-    const entered = document.getElementById('pinInput').value.trim();
+  function handlePinScreenSubmit() {
+    const pinVal = document.getElementById('pinInput').value.trim();
+    const confirmVal = document.getElementById('pinConfirmInput').value.trim();
     const pinMsg = document.getElementById('pinMsg');
-    if (entered === storedPin) {
+
+    if (!storedPin && !storedMasterPin) {
+      if (pinVal.length < 4) {
+        pinMsg.textContent = 'PIN අංකය අවම ඉලක්කම් 4ක් විය යුතුය.';
+        return;
+      }
+      if (pinVal !== confirmVal) {
+        pinMsg.textContent = 'PIN අංක දෙක සමාන නැත.';
+        return;
+      }
+      storedPin = pinVal;
+      localStorage.setItem('mealAppPinCode', storedPin);
+      isUnlocked = true;
+      syncScreenVisibility();
+      return;
+    }
+
+    const matchesNormal = storedPin && pinVal === storedPin;
+    const matchesMaster = storedMasterPin && pinVal === storedMasterPin;
+
+    if (matchesNormal || matchesMaster) {
       pinMsg.textContent = '';
       isUnlocked = true;
       syncScreenVisibility();
     } else {
-      pinMsg.textContent = 'PIN අංකය වැරදියි! නැවත උත්සාහ කරන්න.';
+      pinMsg.textContent = 'PIN අංකය වැරදියි.';
     }
   }
 
   document.getElementById('pinInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') unlockWithPin();
+    if (e.key === 'Enter') handlePinScreenSubmit();
+  });
+
+  document.getElementById('pinConfirmInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handlePinScreenSubmit();
   });
 
   function lockApp() {
@@ -651,6 +733,9 @@
   function openPinChangeModal() {
     document.getElementById('currentPinInput').value = '';
     document.getElementById('newPinInput').value = '';
+    document.getElementById('confirmNewPinInput').value = '';
+    document.getElementById('newMasterPinInput').value = '';
+    document.getElementById('confirmMasterPinInput').value = '';
     document.getElementById('pinChangeMsg').textContent = '';
     document.getElementById('pinChangeModal').style.display = 'flex';
   }
@@ -659,25 +744,63 @@
     document.getElementById('pinChangeModal').style.display = 'none';
   }
 
-  function saveNewPin() {
+  function savePins() {
     const cur = document.getElementById('currentPinInput').value.trim();
     const nxt = document.getElementById('newPinInput').value.trim();
+    const cnf = document.getElementById('confirmNewPinInput').value.trim();
+
+    const mNxt = document.getElementById('newMasterPinInput').value.trim();
+    const mCnf = document.getElementById('confirmMasterPinInput').value.trim();
+
     const msg = document.getElementById('pinChangeMsg');
 
-    if (cur !== storedPin) {
+    const wantsNormalPinChange = cur !== '' || nxt !== '' || cnf !== '';
+    const wantsMasterPinChange = mNxt !== '' || mCnf !== '';
+
+    if (!wantsNormalPinChange && !wantsMasterPinChange) {
       msg.className = 'msg';
-      msg.textContent = 'දැනට ඇති PIN අංකය වැරදියි.';
+      msg.textContent = 'PIN හෝ Master PIN අංකයක් ඇතුළත් කරන්න.';
       return;
     }
-    if (nxt.length < 4) {
-      msg.className = 'msg';
-      msg.textContent = 'නව PIN අංකය අවම ඉලක්කම් 4ක් විය යුතුය.';
-      return;
+
+    if (wantsNormalPinChange) {
+      const validCurrent = (storedPin && cur === storedPin) || (storedMasterPin && cur === storedMasterPin);
+      if (!validCurrent) {
+        msg.className = 'msg';
+        msg.textContent = 'දැනට ඇති PIN අංකය වැරදියි.';
+        return;
+      }
+      if (nxt.length < 4) {
+        msg.className = 'msg';
+        msg.textContent = 'නව PIN අංකය අවම ඉලක්කම් 4ක් විය යුතුය.';
+        return;
+      }
+      if (nxt !== cnf) {
+        msg.className = 'msg';
+        msg.textContent = 'නව PIN අංක දෙක සමාන නැත.';
+        return;
+      }
+      storedPin = nxt;
+      localStorage.setItem('mealAppPinCode', storedPin);
     }
-    storedPin = nxt;
-    localStorage.setItem('mealAppPinCode', storedPin);
+
+    if (wantsMasterPinChange) {
+      if (mNxt.length < 4) {
+        msg.className = 'msg';
+        msg.textContent = 'Master PIN අංකය අවම ඉලක්කම් 4ක් විය යුතුය.';
+        return;
+      }
+      if (mNxt !== mCnf) {
+        msg.className = 'msg';
+        msg.textContent = 'Master PIN අංක දෙක සමාන නැත.';
+        return;
+      }
+      storedMasterPin = mNxt;
+      localStorage.setItem('mealAppMasterPinCode', storedMasterPin);
+    }
+
     msg.className = 'ok-msg';
-    msg.textContent = 'PIN අංකය සාර්ථකව වෙනස් විය!';
+    msg.textContent = 'සාර්ථකව සුරැකුණි.';
     setTimeout(() => closePinChangeModal(), 700);
   }
 
@@ -1155,6 +1278,137 @@
     return canvas;
   }
 
+  function generateDayGrandTotalJpgCanvas() {
+    const m = monthSelector.value;
+    const mData = getMonthData();
+    const entries = mData.entries;
+
+    const width = 640;
+    const rowHeight = 28;
+    const headerHeight = 82;
+    const footerHeight = 45;
+    const tableHeaderHeight = 32;
+    const contentRows = Math.max(entries.length, 1);
+    const height = headerHeight + tableHeaderHeight + (contentRows * rowHeight) + footerHeight;
+
+    const canvas = document.createElement('canvas');
+    const scale = 2;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(0, 0, width, 65);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('දවසේ මුළු වියදම් වාර්තාව', width / 2, 30);
+
+    ctx.font = '13px sans-serif';
+    ctx.fillText(`මාසය: ${m}`, width / 2, 52);
+
+    const startY = headerHeight;
+    const cols = [150, 160, 160, 170];
+    const headers = ['දිනය', 'කෑම එකතුව (රු.)', 'අමතර (රු.)', 'දවසේ මුළු වියදම (රු.)'];
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, startY, width, tableHeaderHeight);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0, startY, width, tableHeaderHeight);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 12px sans-serif';
+    let curX = 0;
+    for (let i = 0; i < headers.length; i++) {
+      ctx.fillText(headers[i], curX + cols[i] / 2, startY + 20);
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(curX, startY);
+        ctx.lineTo(curX, startY + tableHeaderHeight);
+        ctx.stroke();
+      }
+      curX += cols[i];
+    }
+
+    let curY = startY + tableHeaderHeight;
+    let sumMeals = 0, sumExtra = 0, sumGrand = 0;
+
+    if (entries.length === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('දත්ත ඇතුළත් කර නොමැත', width / 2, curY + 18);
+      ctx.strokeRect(0, curY, width, rowHeight);
+      curY += rowHeight;
+    } else {
+      entries.forEach((item, idx) => {
+        sumMeals += item.mealTotal;
+        sumExtra += item.ex;
+        sumGrand += item.dayGrandTotal;
+
+        ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+        ctx.fillRect(0, curY, width, rowHeight);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeRect(0, curY, width, rowHeight);
+
+        const rowVals = [
+          item.date,
+          item.mealTotal.toFixed(2),
+          item.ex.toFixed(2),
+          item.dayGrandTotal.toFixed(2)
+        ];
+
+        let cellX = 0;
+        for (let i = 0; i < rowVals.length; i++) {
+          ctx.fillStyle = i === 3 ? '#1e3a8a' : '#1e293b';
+          ctx.font = i === 3 ? 'bold 12px sans-serif' : '12px sans-serif';
+          ctx.fillText(rowVals[i], cellX + cols[i] / 2, curY + 18);
+          if (i > 0) {
+            ctx.beginPath();
+            ctx.moveTo(cellX, curY);
+            ctx.lineTo(cellX, curY + rowHeight);
+            ctx.stroke();
+          }
+          cellX += cols[i];
+        }
+        curY += rowHeight;
+      });
+    }
+
+    ctx.fillStyle = '#e0e7ff';
+    ctx.fillRect(0, curY, width, 36);
+    ctx.strokeStyle = '#4f46e5';
+    ctx.strokeRect(0, curY, width, 36);
+
+    const summaryVals = [
+      'මුළු එකතුව',
+      sumMeals.toFixed(2),
+      sumExtra.toFixed(2),
+      `රු. ${sumGrand.toFixed(2)}`
+    ];
+
+    let sumX = 0;
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 13px sans-serif';
+    for (let i = 0; i < summaryVals.length; i++) {
+      ctx.fillText(summaryVals[i], sumX + cols[i] / 2, curY + 23);
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(sumX, curY);
+        ctx.lineTo(sumX, curY + 36);
+        ctx.stroke();
+      }
+      sumX += cols[i];
+    }
+
+    return canvas;
+  }
+
   function triggerDownload(url, filename) {
     const a = document.createElement('a');
     a.href = url;
@@ -1167,13 +1421,8 @@
     }, 300);
   }
 
-  function downloadMealsDetails() {
-    const m = monthSelector.value;
-    const jpgFileName = `Meals_Report_${m}.jpg`;
-
-    const canvas = generateMealsJpgCanvas();
+  function downloadCanvasAsJpg(canvas, jpgFileName) {
     const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
-
     canvas.toBlob((blob) => {
       if (blob) {
         const blobUrl = URL.createObjectURL(blob);
@@ -1183,11 +1432,20 @@
         triggerDownload(jpgDataUrl, jpgFileName);
       }
     }, 'image/jpeg', 0.95);
+  }
 
-    triggerDownload(jpgDataUrl, jpgFileName);
+  function downloadMealsDetails() {
+    const m = monthSelector.value;
+    downloadCanvasAsJpg(generateMealsJpgCanvas(), `Meals_Report_${m}.jpg`);
+  }
+
+  function downloadDayGrandTotalDetails() {
+    const m = monthSelector.value;
+    downloadCanvasAsJpg(generateDayGrandTotalJpgCanvas(), `Day_Grand_Total_${m}.jpg`);
   }
 
   document.getElementById('mealsDownloadCard').addEventListener('click', downloadMealsDetails);
+  document.getElementById('grandTotalDownloadCard').addEventListener('click', downloadDayGrandTotalDetails);
   document.getElementById('loanOpenCard').addEventListener('click', openLoanModal);
 
   function renderUI() {
@@ -1197,6 +1455,7 @@
     let totalMealsOnly = 0;
     let totalSaved = 0;
     let totalExtra = 0;
+    let totalDayGrand = 0;
 
     const tbody = document.getElementById('recordsTableBody');
     tbody.innerHTML = '';
@@ -1205,6 +1464,7 @@
       totalMealsOnly += item.mealTotal;
       totalSaved += item.mealSaved;
       totalExtra += item.ex;
+      totalDayGrand += item.dayGrandTotal;
 
       const tr = document.createElement('tr');
       const dateTd = document.createElement('td');
@@ -1236,6 +1496,7 @@
     document.getElementById('remainingLoanAmount').textContent = `රු. ${remainingLoan.toFixed(2)}`;
     document.getElementById('paidLoanSub').textContent = `ගෙවූ: රු. ${paidLoan.toFixed(2)}`;
     document.getElementById('availableBalance').textContent = `රු. ${availableBalance.toFixed(2)}`;
+    document.getElementById('totalDayGrandAmount').textContent = `රු. ${totalDayGrand.toFixed(2)}`;
   }
 
   syncScreenVisibility();
