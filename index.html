@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="කෑම වියදම්">
 <title>දෛනික ආහාර වියදම් කළමනාකරු</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   * {
     box-sizing: border-box;
@@ -36,7 +37,9 @@
     color: #fff;
     padding: 6px 8px;
     border-radius: 4px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+    gap: 4px;
+    flex-wrap: wrap;
   }
   .header input {
     background: #fff;
@@ -44,6 +47,34 @@
     border: none;
     padding: 2px 4px;
     border-radius: 3px;
+  }
+  .drive-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    padding: 5px 8px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .drive-status {
+    font-weight: bold;
+    color: #1e3a8a;
+  }
+  .btn-google {
+    background: #059669;
+    color: #fff;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: bold;
+    width: auto;
+  }
+  .btn-google.signed-in {
+    background: #dc2626;
   }
   .summary-grid {
     display: grid;
@@ -266,31 +297,11 @@
     gap: 4px;
     text-align: center;
   }
-  .install-banner {
-    display: none;
-    background: #1d4ed8;
-    color: #fff;
-    padding: 5px 8px;
-    border-radius: 4px;
-    margin-bottom: 6px;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .install-banner button {
-    width: auto;
-    background: #16a34a;
-    padding: 3px 8px;
-  }
 </style>
 </head>
 <body>
 
 <div class="container">
-  <div class="install-banner" id="installBanner">
-    <span>ඇප් එක Phone එකට Install කරගන්න:</span>
-    <button type="button" id="installAppBtn">Install App</button>
-  </div>
-
   <div class="header">
     <div>
       <strong>මාසය:</strong>
@@ -300,6 +311,11 @@
       <strong>දෛනික අයවැය (රු.):</strong>
       <input type="number" id="dailyBudgetInput" style="width: 55px;" value="600">
     </div>
+  </div>
+
+  <div class="drive-bar">
+    <div class="drive-status" id="driveStatusText">Google Drive: Sign in කරන්න</div>
+    <button type="button" class="btn-google" id="googleAuthBtn" onclick="handleGoogleAuth()">Google Drive Sign In</button>
   </div>
 
   <div class="summary-grid">
@@ -363,7 +379,6 @@
   </table>
 </div>
 
-<!-- දිනය මත Click කළ විට එන Action Modal -->
 <div class="modal-overlay" id="actionModal">
   <div class="modal-box" style="max-width: 240px; text-align: center;">
     <div class="modal-title" id="modalDateLabel"></div>
@@ -375,7 +390,6 @@
   </div>
 </div>
 
-<!-- කෑම වල ණය මුදල ලබා දීම Modal -->
 <div class="modal-overlay" id="loanModal">
   <div class="modal-box">
     <div class="modal-title">කෑම වල ණය මුදල ලබා දීම</div>
@@ -451,72 +465,90 @@
 </div>
 
 <script>
-  (function setupPWA() {
-    const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = 192;
-    iconCanvas.height = 192;
-    const ictx = iconCanvas.getContext('2d');
-    ictx.fillStyle = '#1e3a8a';
-    ictx.fillRect(0, 0, 192, 192);
-    ictx.fillStyle = '#fef9c3';
-    ictx.font = 'bold 72px sans-serif';
-    ictx.textAlign = 'center';
-    ictx.textBaseline = 'middle';
-    ictx.fillText('3W', 96, 98);
-    const iconUrl = iconCanvas.toDataURL('image/png');
+  const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID';
+  const DRIVE_FILE_NAME = 'meal_budget_3meals_data.json';
+  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
-    const appleIcon = document.createElement('link');
-    appleIcon.rel = 'apple-touch-icon';
-    appleIcon.href = iconUrl;
-    document.head.appendChild(appleIcon);
+  (function setFoodAppIcon() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
 
-    const manifestObj = {
+    ctx.fillStyle = '#fff7ed';
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.arc(256, 256, 210, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(256, 256, 155, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(256, 256, 118, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(110, 145);
+    ctx.lineTo(110, 260);
+    ctx.moveTo(85, 145);
+    ctx.lineTo(85, 200);
+    ctx.moveTo(135, 145);
+    ctx.lineTo(135, 200);
+    ctx.moveTo(110, 260);
+    ctx.lineTo(110, 385);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(402, 145);
+    ctx.lineTo(402, 385);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('3W', 256, 260);
+
+    const iconUrl = c.toDataURL('image/png');
+
+    const fav = document.createElement('link');
+    fav.rel = 'icon';
+    fav.type = 'image/png';
+    fav.href = iconUrl;
+    document.head.appendChild(fav);
+
+    const apple = document.createElement('link');
+    apple.rel = 'apple-touch-icon';
+    apple.href = iconUrl;
+    document.head.appendChild(apple);
+
+    const manifest = {
       name: 'දෛනික ආහාර වියදම් කළමනාකරු',
       short_name: 'කෑම වියදම්',
-      start_url: './',
+      start_url: './index.html',
+      scope: './',
       display: 'standalone',
       background_color: '#f4f6f9',
       theme_color: '#1e3a8a',
       icons: [
-        { src: iconUrl, sizes: '192x192', type: 'image/png' },
-        { src: iconUrl, sizes: '512x512', type: 'image/png' }
+        { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any' }
       ]
     };
-
-    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
-    const manifestUrl = URL.createObjectURL(manifestBlob);
-    const manifestLink = document.createElement('link');
-    manifestLink.rel = 'manifest';
-    manifestLink.href = manifestUrl;
-    document.head.appendChild(manifestLink);
-
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      const swCode = `
-        self.addEventListener('install', e => self.skipWaiting());
-        self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-        self.addEventListener('fetch', e => {
-          e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-        });
-      `;
-      const swBlob = new Blob([swCode], { type: 'application/javascript' });
-      const swUrl = URL.createObjectURL(swBlob);
-      navigator.serviceWorker.register(swUrl).catch(() => {});
-    }
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      document.getElementById('installBanner').style.display = 'flex';
-    });
-
-    document.getElementById('installAppBtn').addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      document.getElementById('installBanner').style.display = 'none';
-    });
+    const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const mLink = document.createElement('link');
+    mLink.rel = 'manifest';
+    mLink.href = URL.createObjectURL(mBlob);
+    document.head.appendChild(mLink);
   })();
 
   const monthSelector = document.getElementById('monthSelector');
@@ -530,10 +562,145 @@
   monthSelector.value = currentMonth;
   entryDate.value = currentDate;
 
-  let appData = JSON.parse(localStorage.getItem('mealBudgetAppV5')) || {};
-  let savedAccounts = JSON.parse(localStorage.getItem('mealSavedAccountsV1')) || [];
+  let accessToken = null;
+  let driveFileId = null;
+  let appData = {};
+  let savedAccounts = [];
   let selectedDateForAction = null;
   let editingDateLock = null;
+  let tokenClient = null;
+
+  function updateDriveUI(text, isSignedIn) {
+    document.getElementById('driveStatusText').textContent = text;
+    const btn = document.getElementById('googleAuthBtn');
+    if (isSignedIn) {
+      btn.textContent = 'Sign Out';
+      btn.classList.add('signed-in');
+    } else {
+      btn.textContent = 'Google Drive Sign In';
+      btn.classList.remove('signed-in');
+    }
+  }
+
+  function handleGoogleAuth() {
+    if (accessToken) {
+      google.accounts.oauth2.revoke(accessToken, () => {});
+      accessToken = null;
+      driveFileId = null;
+      appData = {};
+      savedAccounts = [];
+      updateDriveUI('Google Drive: Sign in කරන්න', false);
+      renderUI();
+      return;
+    }
+
+    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID') {
+      document.getElementById('formMsg').textContent = 'කේතයේ YOUR_GOOGLE_CLIENT_ID වෙනුවට ඔබගේ Google Client ID එක ඇතුළත් කරන්න.';
+      return;
+    }
+
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: DRIVE_SCOPE,
+      callback: async (resp) => {
+        if (resp.error) {
+          updateDriveUI('Google Drive: Sign-in අසාර්ථකයි', false);
+          return;
+        }
+        accessToken = resp.access_token;
+        updateDriveUI('Google Drive: සම්බන්ධ වෙමින්...', true);
+        await loadFromGoogleDrive();
+      }
+    });
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+  }
+
+  async function loadFromGoogleDrive() {
+    if (!accessToken) return;
+    try {
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const listRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      const listData = await listRes.json();
+
+      if (listData.files && listData.files.length > 0) {
+        driveFileId = listData.files[0].id;
+        const fileRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`,
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        const content = await fileRes.json();
+        appData = content.appData || {};
+        savedAccounts = content.savedAccounts || [];
+      } else {
+        appData = {};
+        savedAccounts = [];
+        await saveToGoogleDrive();
+      }
+      updateDriveUI('Google Drive: සම්බන්ධයි (පෞද්ගලික Drive)', true);
+      renderUI();
+    } catch (e) {
+      updateDriveUI('Google Drive: දත්ත ලබා ගැනීමේ දෝෂයක්', true);
+    }
+  }
+
+  async function saveToGoogleDrive() {
+    if (!accessToken) {
+      document.getElementById('formMsg').textContent = 'දත්ත තමන්ගේ Google Drive එකට සුරැකීමට පළමුව Google Drive Sign In කරන්න.';
+      return false;
+    }
+
+    const payload = {
+      appData,
+      savedAccounts,
+      updatedAt: new Date().toISOString()
+    };
+
+    try {
+      updateDriveUI('Google Drive: Save වෙමින්...', true);
+      if (!driveFileId) {
+        const boundary = '-------314159265358979323846';
+        const metadata = { name: DRIVE_FILE_NAME, parents: ['appDataFolder'] };
+        const body =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(payload)}\r\n` +
+          `--${boundary}--`;
+
+        const createRes = await fetch(
+          'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': `multipart/related; boundary=${boundary}`
+            },
+            body
+          }
+        );
+        const created = await createRes.json();
+        driveFileId = created.id;
+      } else {
+        await fetch(
+          `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=media`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          }
+        );
+      }
+      updateDriveUI('Google Drive: සුරැකුණි ✓', true);
+      return true;
+    } catch (e) {
+      updateDriveUI('Google Drive: Save දෝෂයක්', true);
+      return false;
+    }
+  }
 
   function getLocalDateTimeValue() {
     const now = new Date();
@@ -558,14 +725,6 @@
     return appData[m];
   }
 
-  function saveData() {
-    localStorage.setItem('mealBudgetAppV5', JSON.stringify(appData));
-  }
-
-  function saveAccountsData() {
-    localStorage.setItem('mealSavedAccountsV1', JSON.stringify(savedAccounts));
-  }
-
   entryDate.addEventListener('change', () => {
     const mData = getMonthData();
     const exists = mData.entries.some(x => x.date === entryDate.value);
@@ -576,7 +735,7 @@
     }
   });
 
-  dailyBudgetInput.addEventListener('change', () => {
+  dailyBudgetInput.addEventListener('change', async () => {
     const mData = getMonthData();
     const newBudget = parseFloat(dailyBudgetInput.value) || 0;
     const hasExceeded = mData.entries.some(item => item.mealTotal > newBudget);
@@ -590,7 +749,7 @@
     mData.entries.forEach(item => {
       item.mealSaved = mData.budget - item.mealTotal;
     });
-    saveData();
+    await saveToGoogleDrive();
     renderUI();
   });
 
@@ -604,7 +763,7 @@
     renderUI();
   });
 
-  function saveDailyEntry() {
+  async function saveDailyEntry() {
     const msg = document.getElementById('formMsg');
     msg.textContent = '';
     const date = entryDate.value;
@@ -663,7 +822,8 @@
     }
 
     mData.entries.sort((a, b) => a.date.localeCompare(b.date));
-    saveData();
+    const savedOk = await saveToGoogleDrive();
+    if (!savedOk) return;
 
     editingDateLock = null;
     document.getElementById('breakfast').value = '';
@@ -700,14 +860,14 @@
     closeActionModal();
   }
 
-  function deleteSelectedDate() {
+  async function deleteSelectedDate() {
     if (!selectedDateForAction) return;
     const mData = getMonthData();
     if (editingDateLock === selectedDateForAction) {
       editingDateLock = null;
     }
     mData.entries = mData.entries.filter(x => x.date !== selectedDateForAction);
-    saveData();
+    await saveToGoogleDrive();
     closeActionModal();
     renderUI();
   }
@@ -737,14 +897,14 @@
     });
   }
 
-  function saveCurrentAccount() {
+  async function saveCurrentAccount() {
     const bank = document.getElementById('loanBankName').value.trim();
     const accountNo = document.getElementById('loanAccountNo').value.trim();
     if (!bank && !accountNo) return;
     const exists = savedAccounts.some(a => a.bank === bank && a.accountNo === accountNo);
     if (!exists) {
       savedAccounts.push({ bank, accountNo });
-      saveAccountsData();
+      await saveToGoogleDrive();
       renderSavedAccountsDropdown();
     }
   }
@@ -787,7 +947,7 @@
     document.getElementById('loanModal').style.display = 'none';
   }
 
-  function addLoanRecord() {
+  async function addLoanRecord() {
     const msg = document.getElementById('loanMsg');
     msg.textContent = '';
 
@@ -820,7 +980,6 @@
       const exists = savedAccounts.some(a => a.bank === bank && a.accountNo === accountNo);
       if (!exists) {
         savedAccounts.push({ bank, accountNo });
-        saveAccountsData();
       }
     }
 
@@ -833,7 +992,9 @@
       accountNo,
       amount
     });
-    saveData();
+
+    const savedOk = await saveToGoogleDrive();
+    if (!savedOk) return;
 
     document.getElementById('loanCashAmt').value = '';
     document.getElementById('loanDepositedAmt').value = '';
@@ -841,10 +1002,10 @@
     renderUI();
   }
 
-  function deleteLoanRecord(id) {
+  async function deleteLoanRecord(id) {
     const mData = getMonthData();
     mData.loans = mData.loans.filter(x => x.id !== id);
-    saveData();
+    await saveToGoogleDrive();
     renderLoanTable();
     renderUI();
   }
