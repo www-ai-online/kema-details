@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="කෑම වියදම්">
 <title>දෛනික ආහාර වියදම් කළමනාකරු</title>
 <style>
   * {
@@ -262,11 +266,31 @@
     gap: 4px;
     text-align: center;
   }
+  .install-banner {
+    display: none;
+    background: #1d4ed8;
+    color: #fff;
+    padding: 5px 8px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .install-banner button {
+    width: auto;
+    background: #16a34a;
+    padding: 3px 8px;
+  }
 </style>
 </head>
 <body>
 
 <div class="container">
+  <div class="install-banner" id="installBanner">
+    <span>ඇප් එක Phone එකට Install කරගන්න:</span>
+    <button type="button" id="installAppBtn">Install App</button>
+  </div>
+
   <div class="header">
     <div>
       <strong>මාසය:</strong>
@@ -427,6 +451,74 @@
 </div>
 
 <script>
+  (function setupPWA() {
+    const iconCanvas = document.createElement('canvas');
+    iconCanvas.width = 192;
+    iconCanvas.height = 192;
+    const ictx = iconCanvas.getContext('2d');
+    ictx.fillStyle = '#1e3a8a';
+    ictx.fillRect(0, 0, 192, 192);
+    ictx.fillStyle = '#fef9c3';
+    ictx.font = 'bold 72px sans-serif';
+    ictx.textAlign = 'center';
+    ictx.textBaseline = 'middle';
+    ictx.fillText('3W', 96, 98);
+    const iconUrl = iconCanvas.toDataURL('image/png');
+
+    const appleIcon = document.createElement('link');
+    appleIcon.rel = 'apple-touch-icon';
+    appleIcon.href = iconUrl;
+    document.head.appendChild(appleIcon);
+
+    const manifestObj = {
+      name: 'දෛනික ආහාර වියදම් කළමනාකරු',
+      short_name: 'කෑම වියදම්',
+      start_url: './',
+      display: 'standalone',
+      background_color: '#f4f6f9',
+      theme_color: '#1e3a8a',
+      icons: [
+        { src: iconUrl, sizes: '192x192', type: 'image/png' },
+        { src: iconUrl, sizes: '512x512', type: 'image/png' }
+      ]
+    };
+
+    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+    const manifestUrl = URL.createObjectURL(manifestBlob);
+    const manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    manifestLink.href = manifestUrl;
+    document.head.appendChild(manifestLink);
+
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      const swCode = `
+        self.addEventListener('install', e => self.skipWaiting());
+        self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+        self.addEventListener('fetch', e => {
+          e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBanner').style.display = 'flex';
+    });
+
+    document.getElementById('installAppBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBanner').style.display = 'none';
+    });
+  })();
+
   const monthSelector = document.getElementById('monthSelector');
   const dailyBudgetInput = document.getElementById('dailyBudgetInput');
   const entryDate = document.getElementById('entryDate');
