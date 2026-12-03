@@ -1,0 +1,1006 @@
+# kema-details<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>දෛනික ආහාර වියදම් කළමනාකරු</title>
+<style>
+  * {
+    box-sizing: border-box;
+    font-size: 8px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 8px;
+    background-color: #f4f6f9;
+    color: #222;
+  }
+  .container {
+    max-width: 520px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 8px;
+    border-radius: 6px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1e3a8a;
+    color: #fff;
+    padding: 6px 8px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .header input {
+    background: #fff;
+    color: #000;
+    border: none;
+    padding: 2px 4px;
+    border-radius: 3px;
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .card {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    padding: 5px;
+    border-radius: 4px;
+    text-align: center;
+  }
+  .card.meals-only {
+    background: #fef9c3;
+    border-color: #fde047;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card.meals-only:active {
+    transform: scale(0.97);
+    background: #fef08a;
+  }
+  .card.loan-card {
+    background: #ffedd5;
+    border-color: #fdba74;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card.loan-card:active {
+    transform: scale(0.97);
+    background: #fed7aa;
+  }
+  .card.highlight {
+    background: #dcfce7;
+    border-color: #86efac;
+  }
+  .card-title {
+    color: #555;
+    margin-bottom: 2px;
+  }
+  .card-val {
+    font-weight: bold;
+    color: #111;
+  }
+  .card-sub {
+    color: #7c2d12;
+    margin-top: 2px;
+    font-weight: bold;
+  }
+  .form-section {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 6px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+  label {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: bold;
+  }
+  input[type="number"], input[type="date"], input[type="text"], input[type="datetime-local"], select {
+    width: 100%;
+    padding: 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+  }
+  button {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    padding: 5px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: bold;
+    width: 100%;
+  }
+  button:hover {
+    background: #1d4ed8;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 5px;
+  }
+  th, td {
+    border: 1px solid #e2e8f0;
+    padding: 4px 2px;
+    text-align: center;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: bold;
+  }
+  .date-cell {
+    cursor: pointer;
+    user-select: none;
+    font-weight: bold;
+  }
+  .date-cell:hover {
+    background: #dbeafe;
+  }
+  .msg {
+    color: #dc2626;
+    font-weight: bold;
+    margin-top: 3px;
+    text-align: center;
+  }
+  .section-title {
+    font-weight: bold;
+    margin-bottom: 4px;
+    color: #1e3a8a;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+  }
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.65);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow-y: auto;
+  }
+  .modal-box {
+    background: #fff;
+    padding: 8px;
+    border-radius: 6px;
+    width: 100%;
+    max-width: 440px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  .modal-title {
+    font-weight: bold;
+    margin-bottom: 6px;
+    color: #1e3a8a;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 4px;
+  }
+  .modal-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .btn-edit {
+    background: #2563eb;
+  }
+  .btn-delete {
+    background: #dc2626;
+  }
+  .btn-cancel {
+    background: #64748b;
+    grid-column: span 2;
+  }
+  .loan-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+  .loan-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+  .online-fields {
+    display: none;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 5px;
+    border-radius: 4px;
+    margin-bottom: 5px;
+  }
+  .saved-acc-bar {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+  .btn-small {
+    padding: 3px 5px;
+    width: auto;
+    background: #0d9488;
+  }
+  .btn-del-sm {
+    background: #dc2626;
+    padding: 2px 4px;
+    width: auto;
+  }
+  .loan-summary-box {
+    background: #ffedd5;
+    border: 1px solid #fb923c;
+    padding: 5px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    color: #9a3412;
+    font-weight: bold;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div>
+      <strong>මාසය:</strong>
+      <input type="month" id="monthSelector">
+    </div>
+    <div>
+      <strong>දෛනික අයවැය (රු.):</strong>
+      <input type="number" id="dailyBudgetInput" style="width: 55px;" value="600">
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="card meals-only" id="mealsDownloadCard">
+      <div class="card-title">තුන්වේල කෑම මුළු එකතුව</div>
+      <div class="card-val" id="totalMealsOnly">රු. 0.00</div>
+    </div>
+    <div class="card loan-card" id="loanOpenCard">
+      <div class="card-title">කෑම වල ණය මුදල ලබා දීම</div>
+      <div class="card-val" id="remainingLoanAmount">රු. 0.00</div>
+      <div class="card-sub" id="paidLoanSub">ගෙවූ: රු. 0.00</div>
+    </div>
+    <div class="card highlight">
+      <div class="card-title">අමතර සඳහා ඉතිරි ශේෂය</div>
+      <div class="card-val" id="availableBalance">රු. 0.00</div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="section-title">දෛනික වියදම් ඇතුළත් කිරීම</div>
+    <div class="form-row">
+      <div>
+        <label>දිනය</label>
+        <input type="date" id="entryDate">
+      </div>
+      <div>
+        <label>උදේ (රු.)</label>
+        <input type="number" id="breakfast" placeholder="0" min="0">
+      </div>
+      <div>
+        <label>දවල් (රු.)</label>
+        <input type="number" id="lunch" placeholder="0" min="0">
+      </div>
+      <div>
+        <label>රාත්‍රී (රු.)</label>
+        <input type="number" id="dinner" placeholder="0" min="0">
+      </div>
+      <div>
+        <label>අමතර (රු.)</label>
+        <input type="number" id="extra" placeholder="0" min="0">
+      </div>
+    </div>
+    <button onclick="saveDailyEntry()">දෛනික වියදම සුරකින්න</button>
+    <div id="formMsg" class="msg"></div>
+  </div>
+
+  <div class="section-title">මාසික වියදම් වාර්තාව</div>
+  <table>
+    <thead>
+      <tr>
+        <th>දිනය</th>
+        <th>උදේ</th>
+        <th>දවල්</th>
+        <th>රාත්‍රී</th>
+        <th>කෑම එකතුව</th>
+        <th>අමතර</th>
+        <th>දවසේ මුළු වියදම</th>
+      </tr>
+    </thead>
+    <tbody id="recordsTableBody"></tbody>
+  </table>
+</div>
+
+<!-- දිනය මත Click කළ විට එන Action Modal -->
+<div class="modal-overlay" id="actionModal">
+  <div class="modal-box" style="max-width: 240px; text-align: center;">
+    <div class="modal-title" id="modalDateLabel"></div>
+    <div class="modal-btns">
+      <button class="btn-edit" onclick="editSelectedDate()">වෙනස් කරන්න</button>
+      <button class="btn-delete" onclick="deleteSelectedDate()">Delete</button>
+      <button class="btn-cancel" onclick="closeActionModal()">වසන්න</button>
+    </div>
+  </div>
+</div>
+
+<!-- කෑම වල ණය මුදල ලබා දීම Modal -->
+<div class="modal-overlay" id="loanModal">
+  <div class="modal-box">
+    <div class="modal-title">කෑම වල ණය මුදල ලබා දීම</div>
+    <div class="loan-summary-box">
+      <div id="modalTotalMealDebt">මුළු ණය: රු. 0.00</div>
+      <div id="modalPaidLoan">ගෙවූ මුදල: රු. 0.00</div>
+      <div id="modalRemainingLoan">ඉතිරි ණය: රු. 0.00</div>
+    </div>
+
+    <div class="loan-grid-2">
+      <div>
+        <label>ලබා දුන් ක්‍රමය</label>
+        <select id="loanMethod" onchange="toggleOnlineFields()">
+          <option value="Cash">Cash</option>
+          <option value="Online">Online</option>
+        </select>
+      </div>
+      <div>
+        <label>ලබා දුන් දිනය / වේලාව</label>
+        <div style="display:flex; gap:3px;">
+          <input type="datetime-local" id="loanDateTime">
+          <button type="button" class="btn-small" onclick="setNowDateTime()">Auto</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="online-fields" id="onlineFieldsBox">
+      <div class="saved-acc-bar">
+        <select id="savedAccountSelect" onchange="applySavedAccount()">
+          <option value="">-- සුරැකි ගිණුම් --</option>
+        </select>
+        <button type="button" class="btn-small" onclick="saveCurrentAccount()">ගිණුම Save</button>
+      </div>
+      <div class="loan-grid-3">
+        <div>
+          <label>ලබා ගන්නා කෙනා / බැංකුව</label>
+          <input type="text" id="loanBankName" placeholder="උදා: BOC / Sampath">
+        </div>
+        <div>
+          <label>ගිණුම් අංකය</label>
+          <input type="text" id="loanAccountNo" placeholder="Account No">
+        </div>
+        <div>
+          <label>තැන්පත් කළ මුදල (රු.)</label>
+          <input type="number" id="loanDepositedAmt" placeholder="0" min="0">
+        </div>
+      </div>
+    </div>
+
+    <div id="cashAmountRow" style="margin-bottom: 5px;">
+      <label>ලබා දුන් මුදල (රු.)</label>
+      <input type="number" id="loanCashAmt" placeholder="0" min="0">
+    </div>
+
+    <button onclick="addLoanRecord()">ගෙවූ මුදල ඇතුළත් කරන්න</button>
+    <div id="loanMsg" class="msg"></div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>දිනය/වේලාව</th>
+          <th>ක්‍රමය</th>
+          <th>බැංකුව / ගිණුම</th>
+          <th>ගෙවූ මුදල</th>
+          <th>ඉවත්</th>
+        </tr>
+      </thead>
+      <tbody id="loanTableBody"></tbody>
+    </table>
+
+    <button class="btn-cancel" style="margin-top: 8px; width: 100%;" onclick="closeLoanModal()">වසන්න</button>
+  </div>
+</div>
+
+<script>
+  const monthSelector = document.getElementById('monthSelector');
+  const dailyBudgetInput = document.getElementById('dailyBudgetInput');
+  const entryDate = document.getElementById('entryDate');
+
+  const today = new Date();
+  const currentMonth = today.toISOString().slice(0, 7);
+  const currentDate = today.toISOString().slice(0, 10);
+
+  monthSelector.value = currentMonth;
+  entryDate.value = currentDate;
+
+  let appData = JSON.parse(localStorage.getItem('mealBudgetAppV5')) || {};
+  let savedAccounts = JSON.parse(localStorage.getItem('mealSavedAccountsV1')) || [];
+  let selectedDateForAction = null;
+  let editingDateLock = null;
+
+  function getLocalDateTimeValue() {
+    const now = new Date();
+    const offset = now.getTimezoneOffset() * 60000;
+    return new Date(now - offset).toISOString().slice(0, 16);
+  }
+
+  function setNowDateTime() {
+    document.getElementById('loanDateTime').value = getLocalDateTimeValue();
+  }
+
+  function getMonthData() {
+    const m = monthSelector.value;
+    if (!appData[m]) {
+      appData[m] = {
+        budget: parseFloat(dailyBudgetInput.value) || 600,
+        entries: [],
+        loans: []
+      };
+    }
+    if (!appData[m].loans) appData[m].loans = [];
+    return appData[m];
+  }
+
+  function saveData() {
+    localStorage.setItem('mealBudgetAppV5', JSON.stringify(appData));
+  }
+
+  function saveAccountsData() {
+    localStorage.setItem('mealSavedAccountsV1', JSON.stringify(savedAccounts));
+  }
+
+  entryDate.addEventListener('change', () => {
+    const mData = getMonthData();
+    const exists = mData.entries.some(x => x.date === entryDate.value);
+    if (exists && editingDateLock !== entryDate.value) {
+      document.getElementById('formMsg').textContent = 'මෙම දිනයේ දත්ත දැනටමත් ඇතුළත් කර ඇත! වෙනස් කිරීමට පහත වගුවේ දිනය මත Touch කරන්න.';
+    } else if (editingDateLock !== entryDate.value) {
+      document.getElementById('formMsg').textContent = '';
+    }
+  });
+
+  dailyBudgetInput.addEventListener('change', () => {
+    const mData = getMonthData();
+    const newBudget = parseFloat(dailyBudgetInput.value) || 0;
+    const hasExceeded = mData.entries.some(item => item.mealTotal > newBudget);
+    if (hasExceeded) {
+      document.getElementById('formMsg').textContent = 'දැනට ඇතුළත් කර ඇති කෑම එකතුවකට වඩා අඩු අයවැයක් ලබා දිය නොහැක!';
+      dailyBudgetInput.value = mData.budget;
+      return;
+    }
+    document.getElementById('formMsg').textContent = '';
+    mData.budget = newBudget;
+    mData.entries.forEach(item => {
+      item.mealSaved = mData.budget - item.mealTotal;
+    });
+    saveData();
+    renderUI();
+  });
+
+  monthSelector.addEventListener('change', () => {
+    const m = monthSelector.value;
+    entryDate.value = `${m}-01`;
+    editingDateLock = null;
+    document.getElementById('formMsg').textContent = '';
+    const mData = getMonthData();
+    dailyBudgetInput.value = mData.budget;
+    renderUI();
+  });
+
+  function saveDailyEntry() {
+    const msg = document.getElementById('formMsg');
+    msg.textContent = '';
+    const date = entryDate.value;
+
+    if (!date.startsWith(monthSelector.value)) {
+      msg.textContent = 'තෝරාගත් මාසයට අදාළ දිනයක් ඇතුළත් කරන්න.';
+      return;
+    }
+
+    const mData = getMonthData();
+    const existingIndex = mData.entries.findIndex(x => x.date === date);
+
+    if (existingIndex > -1 && editingDateLock !== date) {
+      msg.textContent = 'මෙම දිනයේ දත්ත දැනටමත් ඇතුළත් කර ඇත! නැවත වෙනස් කිරීමට වගුවේ දිනය මත Touch කරන්න.';
+      return;
+    }
+
+    const b = parseFloat(document.getElementById('breakfast').value) || 0;
+    const l = parseFloat(document.getElementById('lunch').value) || 0;
+    const d = parseFloat(document.getElementById('dinner').value) || 0;
+    const ex = parseFloat(document.getElementById('extra').value) || 0;
+
+    const mealTotal = b + l + d;
+
+    if (mealTotal > mData.budget) {
+      msg.textContent = `කෑම වල එකතුව (රු. ${mealTotal.toFixed(2)}) දෛනික අයවැයට (රු. ${mData.budget.toFixed(2)}) වඩා වැඩි විය නොහැක!`;
+      return;
+    }
+
+    const mealSaved = mData.budget - mealTotal;
+    const dayGrandTotal = mealTotal + ex;
+
+    let otherSaved = 0;
+    let otherExtra = 0;
+    mData.entries.forEach(item => {
+      if (item.date !== date) {
+        otherSaved += item.mealSaved;
+        otherExtra += item.ex;
+      }
+    });
+
+    const newAvailableBalance = (otherSaved + mealSaved) - (otherExtra + ex);
+
+    if (ex > 0 && newAvailableBalance < 0) {
+      const maxAllowed = (otherSaved + mealSaved) - otherExtra;
+      msg.textContent = `අමතර වියදම සඳහා ප්‍රමාණවත් ඉතිරි ශේෂයක් නොමැත! (උපරිම ශේෂය: රු. ${Math.max(0, maxAllowed).toFixed(2)})`;
+      return;
+    }
+
+    const record = { date, b, l, d, mealTotal, mealSaved, ex, dayGrandTotal };
+
+    if (existingIndex > -1) {
+      mData.entries[existingIndex] = record;
+    } else {
+      mData.entries.push(record);
+    }
+
+    mData.entries.sort((a, b) => a.date.localeCompare(b.date));
+    saveData();
+
+    editingDateLock = null;
+    document.getElementById('breakfast').value = '';
+    document.getElementById('lunch').value = '';
+    document.getElementById('dinner').value = '';
+    document.getElementById('extra').value = '';
+    renderUI();
+  }
+
+  function openActionModal(date) {
+    selectedDateForAction = date;
+    document.getElementById('modalDateLabel').textContent = `දිනය: ${date}`;
+    document.getElementById('actionModal').style.display = 'flex';
+  }
+
+  function closeActionModal() {
+    selectedDateForAction = null;
+    document.getElementById('actionModal').style.display = 'none';
+  }
+
+  function editSelectedDate() {
+    if (!selectedDateForAction) return;
+    const mData = getMonthData();
+    const item = mData.entries.find(x => x.date === selectedDateForAction);
+    if (item) {
+      editingDateLock = item.date;
+      entryDate.value = item.date;
+      document.getElementById('breakfast').value = item.b;
+      document.getElementById('lunch').value = item.l;
+      document.getElementById('dinner').value = item.d;
+      document.getElementById('extra').value = item.ex;
+      document.getElementById('formMsg').textContent = '';
+    }
+    closeActionModal();
+  }
+
+  function deleteSelectedDate() {
+    if (!selectedDateForAction) return;
+    const mData = getMonthData();
+    if (editingDateLock === selectedDateForAction) {
+      editingDateLock = null;
+    }
+    mData.entries = mData.entries.filter(x => x.date !== selectedDateForAction);
+    saveData();
+    closeActionModal();
+    renderUI();
+  }
+
+  function toggleOnlineFields() {
+    const method = document.getElementById('loanMethod').value;
+    const onlineBox = document.getElementById('onlineFieldsBox');
+    const cashRow = document.getElementById('cashAmountRow');
+    if (method === 'Online') {
+      onlineBox.style.display = 'block';
+      cashRow.style.display = 'none';
+      renderSavedAccountsDropdown();
+    } else {
+      onlineBox.style.display = 'none';
+      cashRow.style.display = 'block';
+    }
+  }
+
+  function renderSavedAccountsDropdown() {
+    const sel = document.getElementById('savedAccountSelect');
+    sel.innerHTML = '<option value="">-- සුරැකි ගිණුම් --</option>';
+    savedAccounts.forEach((acc, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = `${acc.bank} - ${acc.accountNo}`;
+      sel.appendChild(opt);
+    });
+  }
+
+  function saveCurrentAccount() {
+    const bank = document.getElementById('loanBankName').value.trim();
+    const accountNo = document.getElementById('loanAccountNo').value.trim();
+    if (!bank && !accountNo) return;
+    const exists = savedAccounts.some(a => a.bank === bank && a.accountNo === accountNo);
+    if (!exists) {
+      savedAccounts.push({ bank, accountNo });
+      saveAccountsData();
+      renderSavedAccountsDropdown();
+    }
+  }
+
+  function applySavedAccount() {
+    const idx = document.getElementById('savedAccountSelect').value;
+    if (idx === '') return;
+    const acc = savedAccounts[idx];
+    if (acc) {
+      document.getElementById('loanBankName').value = acc.bank;
+      document.getElementById('loanAccountNo').value = acc.accountNo;
+    }
+  }
+
+  function getLoanTotals() {
+    const mData = getMonthData();
+    let totalMealsOnly = 0;
+    mData.entries.forEach(item => {
+      totalMealsOnly += item.mealTotal;
+    });
+    let paidLoan = 0;
+    mData.loans.forEach(ln => {
+      paidLoan += ln.amount;
+    });
+    const remainingLoan = Math.max(0, totalMealsOnly - paidLoan);
+    return { totalMealsOnly, paidLoan, remainingLoan };
+  }
+
+  function openLoanModal() {
+    document.getElementById('loanMsg').textContent = '';
+    if (!document.getElementById('loanDateTime').value) {
+      setNowDateTime();
+    }
+    toggleOnlineFields();
+    renderLoanTable();
+    document.getElementById('loanModal').style.display = 'flex';
+  }
+
+  function closeLoanModal() {
+    document.getElementById('loanModal').style.display = 'none';
+  }
+
+  function addLoanRecord() {
+    const msg = document.getElementById('loanMsg');
+    msg.textContent = '';
+
+    const method = document.getElementById('loanMethod').value;
+    const dt = document.getElementById('loanDateTime').value || getLocalDateTimeValue();
+    let amount = 0;
+    let bank = '';
+    let accountNo = '';
+
+    if (method === 'Online') {
+      bank = document.getElementById('loanBankName').value.trim();
+      accountNo = document.getElementById('loanAccountNo').value.trim();
+      amount = parseFloat(document.getElementById('loanDepositedAmt').value) || 0;
+    } else {
+      amount = parseFloat(document.getElementById('loanCashAmt').value) || 0;
+    }
+
+    if (amount <= 0) {
+      msg.textContent = 'වලංගු මුදලක් ඇතුළත් කරන්න.';
+      return;
+    }
+
+    const totals = getLoanTotals();
+    if (amount > totals.remainingLoan) {
+      msg.textContent = `ඉතිරි ණය මුදලට (රු. ${totals.remainingLoan.toFixed(2)}) වඩා වැඩි මුදලක් ඇතුළත් කළ නොහැක!`;
+      return;
+    }
+
+    if (method === 'Online' && (bank || accountNo)) {
+      const exists = savedAccounts.some(a => a.bank === bank && a.accountNo === accountNo);
+      if (!exists) {
+        savedAccounts.push({ bank, accountNo });
+        saveAccountsData();
+      }
+    }
+
+    const mData = getMonthData();
+    mData.loans.push({
+      id: Date.now(),
+      dt: dt.replace('T', ' '),
+      method,
+      bank,
+      accountNo,
+      amount
+    });
+    saveData();
+
+    document.getElementById('loanCashAmt').value = '';
+    document.getElementById('loanDepositedAmt').value = '';
+    renderLoanTable();
+    renderUI();
+  }
+
+  function deleteLoanRecord(id) {
+    const mData = getMonthData();
+    mData.loans = mData.loans.filter(x => x.id !== id);
+    saveData();
+    renderLoanTable();
+    renderUI();
+  }
+
+  function renderLoanTable() {
+    const mData = getMonthData();
+    const tbody = document.getElementById('loanTableBody');
+    tbody.innerHTML = '';
+
+    mData.loans.forEach(item => {
+      const accInfo = item.method === 'Online'
+        ? `${item.bank || '-'} (${item.accountNo || '-'})`
+        : '-';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${item.dt}</td>
+        <td>${item.method}</td>
+        <td>${accInfo}</td>
+        <td><strong>${item.amount.toFixed(2)}</strong></td>
+        <td><button type="button" class="btn-del-sm" onclick="deleteLoanRecord(${item.id})">X</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    const totals = getLoanTotals();
+    document.getElementById('modalTotalMealDebt').textContent = `මුළු ණය: රු. ${totals.totalMealsOnly.toFixed(2)}`;
+    document.getElementById('modalPaidLoan').textContent = `ගෙවූ මුදල: රු. ${totals.paidLoan.toFixed(2)}`;
+    document.getElementById('modalRemainingLoan').textContent = `ඉතිරි ණය: රු. ${totals.remainingLoan.toFixed(2)}`;
+  }
+
+  function generateMealsJpgCanvas() {
+    const m = monthSelector.value;
+    const mData = getMonthData();
+    const entries = mData.entries;
+
+    const width = 620;
+    const rowHeight = 28;
+    const headerHeight = 82;
+    const footerHeight = 45;
+    const tableHeaderHeight = 32;
+    const contentRows = Math.max(entries.length, 1);
+    const height = headerHeight + tableHeaderHeight + (contentRows * rowHeight) + footerHeight;
+
+    const canvas = document.createElement('canvas');
+    const scale = 2;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(0, 0, width, 65);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('තුන්වේල කෑම වියදම් වාර්තාව', width / 2, 30);
+
+    ctx.font = '13px sans-serif';
+    ctx.fillText(`මාසය: ${m}`, width / 2, 52);
+
+    const startY = headerHeight;
+    const cols = [150, 110, 110, 110, 140];
+    const headers = ['දිනය', 'උදේ (රු.)', 'දවල් (රු.)', 'රාත්‍රී (රු.)', 'කෑම එකතුව (රු.)'];
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, startY, width, tableHeaderHeight);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0, startY, width, tableHeaderHeight);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 12px sans-serif';
+    let curX = 0;
+    for (let i = 0; i < headers.length; i++) {
+      ctx.fillText(headers[i], curX + cols[i] / 2, startY + 20);
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(curX, startY);
+        ctx.lineTo(curX, startY + tableHeaderHeight);
+        ctx.stroke();
+      }
+      curX += cols[i];
+    }
+
+    let curY = startY + tableHeaderHeight;
+    let totalB = 0, totalL = 0, totalD = 0, grandMealTotal = 0;
+
+    if (entries.length === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('දත්ත ඇතුළත් කර නොමැත', width / 2, curY + 18);
+      ctx.strokeRect(0, curY, width, rowHeight);
+      curY += rowHeight;
+    } else {
+      entries.forEach((item, idx) => {
+        totalB += item.b;
+        totalL += item.l;
+        totalD += item.d;
+        grandMealTotal += item.mealTotal;
+
+        ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+        ctx.fillRect(0, curY, width, rowHeight);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeRect(0, curY, width, rowHeight);
+
+        const rowVals = [
+          item.date,
+          item.b.toFixed(2),
+          item.l.toFixed(2),
+          item.d.toFixed(2),
+          item.mealTotal.toFixed(2)
+        ];
+
+        let cellX = 0;
+        for (let i = 0; i < rowVals.length; i++) {
+          ctx.fillStyle = i === 4 ? '#1e3a8a' : '#1e293b';
+          ctx.font = i === 4 ? 'bold 12px sans-serif' : '12px sans-serif';
+          ctx.fillText(rowVals[i], cellX + cols[i] / 2, curY + 18);
+          if (i > 0) {
+            ctx.beginPath();
+            ctx.moveTo(cellX, curY);
+            ctx.lineTo(cellX, curY + rowHeight);
+            ctx.stroke();
+          }
+          cellX += cols[i];
+        }
+        curY += rowHeight;
+      });
+    }
+
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(0, curY, width, 36);
+    ctx.strokeStyle = '#ca8a04';
+    ctx.strokeRect(0, curY, width, 36);
+
+    const summaryVals = [
+      'මුළු එකතුව',
+      totalB.toFixed(2),
+      totalL.toFixed(2),
+      totalD.toFixed(2),
+      `රු. ${grandMealTotal.toFixed(2)}`
+    ];
+
+    let sumX = 0;
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 13px sans-serif';
+    for (let i = 0; i < summaryVals.length; i++) {
+      ctx.fillText(summaryVals[i], sumX + cols[i] / 2, curY + 23);
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(sumX, curY);
+        ctx.lineTo(sumX, curY + 36);
+        ctx.stroke();
+      }
+      sumX += cols[i];
+    }
+
+    return canvas;
+  }
+
+  function triggerDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 300);
+  }
+
+  function downloadMealsDetails() {
+    const m = monthSelector.value;
+    const jpgFileName = `Meals_Report_${m}.jpg`;
+
+    const canvas = generateMealsJpgCanvas();
+    const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const blobUrl = URL.createObjectURL(blob);
+        triggerDownload(blobUrl, jpgFileName);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      } else {
+        triggerDownload(jpgDataUrl, jpgFileName);
+      }
+    }, 'image/jpeg', 0.95);
+
+    triggerDownload(jpgDataUrl, jpgFileName);
+  }
+
+  document.getElementById('mealsDownloadCard').addEventListener('click', downloadMealsDetails);
+  document.getElementById('loanOpenCard').addEventListener('click', openLoanModal);
+
+  function renderUI() {
+    const mData = getMonthData();
+    dailyBudgetInput.value = mData.budget;
+
+    let totalMealsOnly = 0;
+    let totalSaved = 0;
+    let totalExtra = 0;
+
+    const tbody = document.getElementById('recordsTableBody');
+    tbody.innerHTML = '';
+
+    mData.entries.forEach(item => {
+      totalMealsOnly += item.mealTotal;
+      totalSaved += item.mealSaved;
+      totalExtra += item.ex;
+
+      const tr = document.createElement('tr');
+      const dateTd = document.createElement('td');
+      dateTd.className = 'date-cell';
+      dateTd.textContent = item.date;
+      dateTd.addEventListener('click', () => openActionModal(item.date));
+
+      tr.appendChild(dateTd);
+      tr.insertAdjacentHTML('beforeend', `
+        <td>${item.b}</td>
+        <td>${item.l}</td>
+        <td>${item.d}</td>
+        <td style="background:#fefce8; font-weight:bold;">${item.mealTotal}</td>
+        <td>${item.ex}</td>
+        <td style="background:#eff6ff; font-weight:bold;">${item.dayGrandTotal}</td>
+      `);
+      tbody.appendChild(tr);
+    });
+
+    let paidLoan = 0;
+    mData.loans.forEach(ln => {
+      paidLoan += ln.amount;
+    });
+
+    const remainingLoan = Math.max(0, totalMealsOnly - paidLoan);
+    const availableBalance = totalSaved - totalExtra;
+
+    document.getElementById('totalMealsOnly').textContent = `රු. ${totalMealsOnly.toFixed(2)}`;
+    document.getElementById('remainingLoanAmount').textContent = `රු. ${remainingLoan.toFixed(2)}`;
+    document.getElementById('paidLoanSub').textContent = `ගෙවූ: රු. ${paidLoan.toFixed(2)}`;
+    document.getElementById('availableBalance').textContent = `රු. ${availableBalance.toFixed(2)}`;
+  }
+
+  renderUI();
+</script>
+</body>
+</html>
