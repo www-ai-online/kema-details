@@ -187,6 +187,29 @@
   button:hover {
     background: #1d4ed8;
   }
+  .date-lookup-box {
+    display: none;
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    border-radius: 4px;
+    padding: 6px;
+    margin-top: 6px;
+    color: #1e3a8a;
+  }
+  .date-lookup-title {
+    font-weight: bold;
+    margin-bottom: 4px;
+  }
+  .date-lookup-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+    text-align: center;
+    background: #fff;
+    padding: 4px;
+    border-radius: 3px;
+    border: 1px solid #bfdbfe;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -280,6 +303,31 @@
     background: #0d9488;
     margin-top: 6px;
   }
+  .confirm-box {
+    display: none;
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    border-radius: 4px;
+    padding: 6px;
+    margin-top: 6px;
+    text-align: center;
+  }
+  .confirm-text {
+    color: #991b1b;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .btn-confirm-yes {
+    background: #dc2626;
+  }
+  .btn-confirm-no {
+    background: #64748b;
+  }
   .loan-grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -336,6 +384,54 @@
     border-radius: 4px;
     margin-bottom: 6px;
     text-align: left;
+  }
+  .history-section {
+    margin-top: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 6px;
+    border-radius: 4px;
+  }
+  .history-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .history-item {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 5px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .history-item:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+  }
+  .history-badge {
+    font-weight: bold;
+    color: #1e3a8a;
+    margin-bottom: 2px;
+  }
+  .history-period {
+    color: #555;
+    margin-bottom: 2px;
+  }
+  .history-amt {
+    font-weight: bold;
+    color: #059669;
+  }
+  .detail-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 6px;
+    border-radius: 4px;
+    margin-bottom: 6px;
   }
 </style>
 </head>
@@ -412,6 +508,11 @@
     </div>
     <button onclick="saveDailyEntry()">දෛනික වියදම සුරකින්න</button>
     <div id="formMsg" class="msg"></div>
+
+    <div class="date-lookup-box" id="dateLookupBox">
+      <div class="date-lookup-title" id="dateLookupTitle"></div>
+      <div class="date-lookup-grid" id="dateLookupGrid"></div>
+    </div>
   </div>
 
   <div class="section-title">මාසික වියදම් වාර්තාව</div>
@@ -429,6 +530,11 @@
     </thead>
     <tbody id="recordsTableBody"></tbody>
   </table>
+
+  <div class="history-section">
+    <div class="section-title">පරණ වාර (උපරිම 3)</div>
+    <div class="history-list" id="pastCyclesList"></div>
+  </div>
 </div>
 
 <div class="modal-overlay" id="pinChangeModal">
@@ -484,9 +590,9 @@
   <div class="modal-box">
     <div class="modal-title">කෑම වල ණය මුදල ලබා දීම</div>
     <div class="loan-summary-box">
-      <div id="modalTotalMealDebt">මුළු ණය: රු. 0.00</div>
+      <div id="modalTotalMealDebt">මුළු එකතුව: රු. 0.00</div>
       <div id="modalPaidLoan">ගෙවූ මුදල: රු. 0.00</div>
-      <div id="modalRemainingLoan">ඉතිරි ණය: රු. 0.00</div>
+      <div id="modalRemainingLoan">ඉතිරි මුදල: රු. 0.00</div>
     </div>
 
     <div class="loan-grid-2">
@@ -550,8 +656,55 @@
       <tbody id="loanTableBody"></tbody>
     </table>
 
-    <button type="button" class="btn-cycle-end" onclick="completeCurrentCycle()">වාරය අවසන් කර අලුත් වාරයක් පටන් ගන්න</button>
+    <button type="button" class="btn-cycle-end" id="startNewCycleBtn" onclick="showCycleConfirm()">වාරය අවසන් කර අලුත් වාරයක් පටන් ගන්න</button>
+
+    <div class="confirm-box" id="cycleConfirmBox">
+      <div class="confirm-text">මෙම වාරය අවසන් කර පරණ වාර 3 ඉතිහාසයට එක් කර අලුත් වාරයක් පටන් ගැනීමට ඔබට විශ්වාසද?</div>
+      <div class="confirm-actions">
+        <button type="button" class="btn-confirm-yes" onclick="completeCurrentCycle()">ඔව්, පටන් ගන්න</button>
+        <button type="button" class="btn-confirm-no" onclick="hideCycleConfirm()">නැත</button>
+      </div>
+    </div>
+
     <button class="btn-cancel" style="margin-top: 6px; width: 100%;" onclick="closeLoanModal()">වසන්න</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="cycleDetailModal">
+  <div class="modal-box">
+    <div class="modal-title" id="detailModalTitle">වාර විස්තරය</div>
+    <div class="detail-summary-grid" id="detailSummaryGrid"></div>
+
+    <div class="section-title">දෛනික වියදම්</div>
+    <table>
+      <thead>
+        <tr>
+          <th>දිනය</th>
+          <th>උදේ</th>
+          <th>දවල්</th>
+          <th>රාත්‍රී</th>
+          <th>කෑම එකතුව</th>
+          <th>අමතර</th>
+          <th>දවසේ මුළු වියදම</th>
+        </tr>
+      </thead>
+      <tbody id="detailEntriesBody"></tbody>
+    </table>
+
+    <div class="section-title" style="margin-top: 8px;">ගෙවීම් විස්තර</div>
+    <table>
+      <thead>
+        <tr>
+          <th>දිනය/වේලාව</th>
+          <th>ක්‍රමය</th>
+          <th>බැංකුව / ගිණුම</th>
+          <th>ගෙවූ මුදල</th>
+        </tr>
+      </thead>
+      <tbody id="detailLoansBody"></tbody>
+    </table>
+
+    <button class="btn-cancel" style="margin-top: 8px; width: 100%;" onclick="closeCycleDetailModal()">වසන්න</button>
   </div>
 </div>
 
@@ -649,10 +802,12 @@
   monthSelector.value = currentMonth;
   entryDate.value = currentDate;
 
-  const PIN_KEY = 'freshMealAppPin_v2';
-  const MASTER_PIN_KEY = 'freshMealAppMasterPin_v2';
-  const STATE_KEY = 'freshMealCycleState_v2';
-  const ACC_KEY = 'freshMealAppAccounts_v2';
+  const PIN_KEY = 'freshMealAppPin_v4';
+  const MASTER_PIN_KEY = 'freshMealAppMasterPin_v4';
+  const STATE_KEY = 'freshMealCycleState_v4';
+  const HISTORY_KEY = 'freshMealPastCycles_v4';
+  const ARCHIVE_DAYS_KEY = 'freshMealDayArchive_v4';
+  const ACC_KEY = 'freshMealAppAccounts_v4';
 
   let storedPin = localStorage.getItem(PIN_KEY) || '';
   let storedMasterPin = localStorage.getItem(MASTER_PIN_KEY) || '';
@@ -665,6 +820,8 @@
     loans: []
   };
 
+  let pastCycles = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+  let dayArchive = JSON.parse(localStorage.getItem(ARCHIVE_DAYS_KEY)) || {};
   let savedAccounts = JSON.parse(localStorage.getItem(ACC_KEY)) || [];
   let selectedDateForAction = null;
   let editingDateLock = null;
@@ -673,8 +830,65 @@
     localStorage.setItem(STATE_KEY, JSON.stringify(cycleState));
   }
 
+  function saveHistory() {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(pastCycles));
+  }
+
+  function saveDayArchive() {
+    localStorage.setItem(ARCHIVE_DAYS_KEY, JSON.stringify(dayArchive));
+  }
+
   function saveAccountsData() {
     localStorage.setItem(ACC_KEY, JSON.stringify(savedAccounts));
+  }
+
+  function upsertDayArchive(record, cycleLabel) {
+    dayArchive[record.date] = {
+      ...record,
+      cycleLabel: cycleLabel || 'වත්මන් වාරය'
+    };
+    saveDayArchive();
+  }
+
+  function removeDayArchive(date) {
+    if (dayArchive[date]) {
+      delete dayArchive[date];
+      saveDayArchive();
+    }
+  }
+
+  function renderSelectedDateDetails() {
+    const box = document.getElementById('dateLookupBox');
+    const titleEl = document.getElementById('dateLookupTitle');
+    const gridEl = document.getElementById('dateLookupGrid');
+    const d = entryDate.value;
+
+    if (!d) {
+      box.style.display = 'none';
+      return;
+    }
+
+    const activeEntry = cycleState.entries.find(x => x.date === d);
+    const archivedEntry = dayArchive[d];
+    const info = activeEntry
+      ? { ...activeEntry, cycleLabel: 'වත්මන් වාරය' }
+      : archivedEntry;
+
+    if (!info) {
+      box.style.display = 'none';
+      return;
+    }
+
+    box.style.display = 'block';
+    titleEl.textContent = `${info.date} දින කෑම විස්තරය (${info.cycleLabel})`;
+    gridEl.innerHTML = `
+      <div><strong>උදේ</strong><br>රු. ${Number(info.b).toFixed(2)}</div>
+      <div><strong>දවල්</strong><br>රු. ${Number(info.l).toFixed(2)}</div>
+      <div><strong>රාත්‍රී</strong><br>රු. ${Number(info.d).toFixed(2)}</div>
+      <div><strong>කෑම එකතුව</strong><br>රු. ${Number(info.mealTotal).toFixed(2)}</div>
+      <div><strong>අමතර</strong><br>රු. ${Number(info.ex).toFixed(2)}</div>
+      <div><strong>දවසේ මුළු</strong><br>රු. ${Number(info.dayGrandTotal).toFixed(2)}</div>
+    `;
   }
 
   function syncScreenVisibility() {
@@ -697,6 +911,7 @@
       document.getElementById('actionModal').style.display = 'none';
       document.getElementById('loanModal').style.display = 'none';
       document.getElementById('pinChangeModal').style.display = 'none';
+      document.getElementById('cycleDetailModal').style.display = 'none';
 
       if (!storedPin && !storedMasterPin) {
         pinTitle.textContent = 'නව PIN අංකයක් සකසන්න';
@@ -847,6 +1062,7 @@
     } else if (editingDateLock !== entryDate.value) {
       document.getElementById('formMsg').textContent = '';
     }
+    renderSelectedDateDetails();
   });
 
   dailyBudgetInput.addEventListener('change', () => {
@@ -861,6 +1077,7 @@
     cycleState.budget = newBudget;
     cycleState.entries.forEach(item => {
       item.mealSaved = cycleState.budget - item.mealTotal;
+      upsertDayArchive(item, 'වත්මන් වාරය');
     });
     saveState();
     renderUI();
@@ -929,12 +1146,9 @@
     }
 
     cycleState.entries.sort((a, b) => a.date.localeCompare(b.date));
-    if (!cycleState.cycleStartDate && cycleState.entries.length > 0) {
-      cycleState.cycleStartDate = cycleState.entries[0].date;
-    } else if (cycleState.entries.length > 0) {
-      cycleState.cycleStartDate = cycleState.entries[0].date;
-    }
+    cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
 
+    upsertDayArchive(record, 'වත්මන් වාරය');
     saveState();
 
     editingDateLock = null;
@@ -969,6 +1183,7 @@
       document.getElementById('formMsg').textContent = '';
     }
     closeActionModal();
+    renderSelectedDateDetails();
   }
 
   function deleteSelectedDate() {
@@ -976,8 +1191,10 @@
     if (editingDateLock === selectedDateForAction) {
       editingDateLock = null;
     }
-    cycleState.entries = cycleState.entries.filter(x => x.date !== selectedDateForAction);
+    const targetDate = selectedDateForAction;
+    cycleState.entries = cycleState.entries.filter(x => x.date !== targetDate);
     cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
+    removeDayArchive(targetDate);
     saveState();
     closeActionModal();
     renderUI();
@@ -1030,13 +1247,13 @@
     }
   }
 
-  function getCycleTotals() {
+  function calculateTotalsForState(stateObj) {
     let totalMealsOnly = 0;
     let totalSaved = 0;
     let totalExtra = 0;
     let totalDayGrand = 0;
 
-    cycleState.entries.forEach(item => {
+    (stateObj.entries || []).forEach(item => {
       totalMealsOnly += item.mealTotal;
       totalSaved += item.mealSaved;
       totalExtra += item.ex;
@@ -1044,7 +1261,7 @@
     });
 
     let paidLoan = 0;
-    cycleState.loans.forEach(ln => {
+    (stateObj.loans || []).forEach(ln => {
       paidLoan += ln.amount;
     });
 
@@ -1054,8 +1271,23 @@
     return { totalMealsOnly, paidLoan, remainingLoan, availableBalance, totalDayGrand };
   }
 
+  function getCycleTotals() {
+    return calculateTotalsForState(cycleState);
+  }
+
+  function showCycleConfirm() {
+    document.getElementById('startNewCycleBtn').style.display = 'none';
+    document.getElementById('cycleConfirmBox').style.display = 'block';
+  }
+
+  function hideCycleConfirm() {
+    document.getElementById('cycleConfirmBox').style.display = 'none';
+    document.getElementById('startNewCycleBtn').style.display = 'block';
+  }
+
   function openLoanModal() {
     document.getElementById('loanMsg').textContent = '';
+    hideCycleConfirm();
     if (!document.getElementById('loanDateTime').value) {
       setNowDateTime();
     }
@@ -1065,6 +1297,7 @@
   }
 
   function closeLoanModal() {
+    hideCycleConfirm();
     document.getElementById('loanModal').style.display = 'none';
   }
 
@@ -1129,14 +1362,130 @@
   }
 
   function completeCurrentCycle() {
+    const hasData = (cycleState.entries && cycleState.entries.length > 0) || (cycleState.loans && cycleState.loans.length > 0);
+    if (hasData) {
+      const totals = getCycleTotals();
+      const firstDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : '-';
+      const lastDate = cycleState.entries.length > 0 ? cycleState.entries[cycleState.entries.length - 1].date : '-';
+      const periodText = firstDate === lastDate ? firstDate : `${firstDate} → ${lastDate}`;
+
+      const archivedCycle = {
+        id: Date.now(),
+        periodText,
+        budget: cycleState.budget,
+        entries: JSON.parse(JSON.stringify(cycleState.entries)),
+        loans: JSON.parse(JSON.stringify(cycleState.loans)),
+        totals
+      };
+
+      pastCycles.unshift(archivedCycle);
+      if (pastCycles.length > 3) {
+        pastCycles = pastCycles.slice(0, 3);
+      }
+      saveHistory();
+
+      pastCycles.forEach((cyc, idx) => {
+        (cyc.entries || []).forEach(en => {
+          upsertDayArchive(en, `පරණ වාරය #${idx + 1} (${cyc.periodText})`);
+        });
+      });
+    }
+
     cycleState.cycleStartDate = null;
     cycleState.entries = [];
     cycleState.loans = [];
     editingDateLock = null;
     saveState();
+
+    hideCycleConfirm();
     renderLoanTable();
     renderUI();
     closeLoanModal();
+  }
+
+  function openCycleDetailModal(index) {
+    const item = pastCycles[index];
+    if (!item) return;
+
+    document.getElementById('detailModalTitle').textContent = `වාරය #${index + 1} (${item.periodText})`;
+
+    const t = item.totals || calculateTotalsForState(item);
+    document.getElementById('detailSummaryGrid').innerHTML = `
+      <div><strong>තුන්වේල කෑම එකතුව:</strong> රු. ${t.totalMealsOnly.toFixed(2)}</div>
+      <div><strong>ගෙවූ මුදල:</strong> රු. ${t.paidLoan.toFixed(2)}</div>
+      <div><strong>ඉතිරි මුදල:</strong> රු. ${t.remainingLoan.toFixed(2)}</div>
+      <div><strong>අමතර ශේෂය:</strong> රු. ${t.availableBalance.toFixed(2)}</div>
+      <div style="grid-column: span 2;"><strong>දවසේ මුළු වියදම:</strong> රු. ${t.totalDayGrand.toFixed(2)}</div>
+    `;
+
+    const eBody = document.getElementById('detailEntriesBody');
+    eBody.innerHTML = '';
+    if (!item.entries || item.entries.length === 0) {
+      eBody.innerHTML = '<tr><td colspan="7">දත්ත නොමැත</td></tr>';
+    } else {
+      item.entries.forEach(en => {
+        eBody.insertAdjacentHTML('beforeend', `
+          <tr>
+            <td>${en.date}</td>
+            <td>${en.b}</td>
+            <td>${en.l}</td>
+            <td>${en.d}</td>
+            <td><strong>${en.mealTotal}</strong></td>
+            <td>${en.ex}</td>
+            <td><strong>${en.dayGrandTotal}</strong></td>
+          </tr>
+        `);
+      });
+    }
+
+    const lBody = document.getElementById('detailLoansBody');
+    lBody.innerHTML = '';
+    if (!item.loans || item.loans.length === 0) {
+      lBody.innerHTML = '<tr><td colspan="4">ගෙවීම් නොමැත</td></tr>';
+    } else {
+      item.loans.forEach(ln => {
+        const accInfo = ln.method === 'Online' ? `${ln.bank || '-'} (${ln.accountNo || '-'})` : '-';
+        lBody.insertAdjacentHTML('beforeend', `
+          <tr>
+            <td>${ln.dt}</td>
+            <td>${ln.method}</td>
+            <td>${accInfo}</td>
+            <td><strong>${ln.amount.toFixed(2)}</strong></td>
+          </tr>
+        `);
+      });
+    }
+
+    document.getElementById('cycleDetailModal').style.display = 'flex';
+  }
+
+  function closeCycleDetailModal() {
+    document.getElementById('cycleDetailModal').style.display = 'none';
+  }
+
+  function renderPastCyclesSection() {
+    const listEl = document.getElementById('pastCyclesList');
+    listEl.innerHTML = '';
+
+    if (!pastCycles || pastCycles.length === 0) {
+      listEl.style.gridTemplateColumns = '1fr';
+      listEl.innerHTML = '<div style="text-align:center; color:#64748b; padding:6px;">සුරැකි පරණ වාර නොමැත</div>';
+      return;
+    }
+
+    listEl.style.gridTemplateColumns = `repeat(${Math.min(pastCycles.length, 3)}, 1fr)`;
+    pastCycles.slice(0, 3).forEach((cyc, idx) => {
+      const t = cyc.totals || calculateTotalsForState(cyc);
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      div.addEventListener('click', () => openCycleDetailModal(idx));
+      div.innerHTML = `
+        <div class="history-badge">වාරය #${idx + 1}</div>
+        <div class="history-period">${cyc.periodText}</div>
+        <div class="history-amt">රු. ${t.totalDayGrand.toFixed(2)}</div>
+      `;
+      listEl.appendChild(div);
+    });
   }
 
   function renderLoanTable() {
@@ -1510,6 +1859,9 @@
     document.getElementById('paidLoanSub').textContent = `ගෙවූ: රු. ${totals.paidLoan.toFixed(2)}`;
     document.getElementById('availableBalance').textContent = `රු. ${totals.availableBalance.toFixed(2)}`;
     document.getElementById('totalDayGrandAmount').textContent = `රු. ${totals.totalDayGrand.toFixed(2)}`;
+
+    renderPastCyclesSection();
+    renderSelectedDateDetails();
   }
 
   syncScreenVisibility();
