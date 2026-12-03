@@ -276,6 +276,10 @@
     background: #64748b;
     grid-column: span 2;
   }
+  .btn-cycle-end {
+    background: #0d9488;
+    margin-top: 6px;
+  }
   .loan-grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -365,6 +369,7 @@
     <div class="card meals-only" id="mealsDownloadCard">
       <div class="card-title">තුන්වේල කෑම මුළු එකතුව</div>
       <div class="card-val" id="totalMealsOnly">රු. 0.00</div>
+      <div class="card-sub" id="cycleStartSub">ආරම්භය: -</div>
     </div>
     <div class="card loan-card" id="loanOpenCard">
       <div class="card-title">කෑම වල ණය මුදල ලබා දීම</div>
@@ -545,7 +550,8 @@
       <tbody id="loanTableBody"></tbody>
     </table>
 
-    <button class="btn-cancel" style="margin-top: 8px; width: 100%;" onclick="closeLoanModal()">වසන්න</button>
+    <button type="button" class="btn-cycle-end" onclick="completeCurrentCycle()">වාරය අවසන් කර අලුත් වාරයක් පටන් ගන්න</button>
+    <button class="btn-cancel" style="margin-top: 6px; width: 100%;" onclick="closeLoanModal()">වසන්න</button>
   </div>
 </div>
 
@@ -643,18 +649,33 @@
   monthSelector.value = currentMonth;
   entryDate.value = currentDate;
 
-  const PIN_KEY = 'freshMealAppPin_v1';
-  const MASTER_PIN_KEY = 'freshMealAppMasterPin_v1';
-  const DATA_KEY = 'freshMealAppData_v1';
-  const ACC_KEY = 'freshMealAppAccounts_v1';
+  const PIN_KEY = 'freshMealAppPin_v2';
+  const MASTER_PIN_KEY = 'freshMealAppMasterPin_v2';
+  const STATE_KEY = 'freshMealCycleState_v2';
+  const ACC_KEY = 'freshMealAppAccounts_v2';
 
   let storedPin = localStorage.getItem(PIN_KEY) || '';
   let storedMasterPin = localStorage.getItem(MASTER_PIN_KEY) || '';
   let isUnlocked = false;
-  let appData = JSON.parse(localStorage.getItem(DATA_KEY)) || {};
+
+  let cycleState = JSON.parse(localStorage.getItem(STATE_KEY)) || {
+    budget: 600,
+    cycleStartDate: null,
+    entries: [],
+    loans: []
+  };
+
   let savedAccounts = JSON.parse(localStorage.getItem(ACC_KEY)) || [];
   let selectedDateForAction = null;
   let editingDateLock = null;
+
+  function saveState() {
+    localStorage.setItem(STATE_KEY, JSON.stringify(cycleState));
+  }
+
+  function saveAccountsData() {
+    localStorage.setItem(ACC_KEY, JSON.stringify(savedAccounts));
+  }
 
   function syncScreenVisibility() {
     const pinScreen = document.getElementById('pinScreen');
@@ -819,62 +840,33 @@
     document.getElementById('loanDateTime').value = getLocalDateTimeValue();
   }
 
-  function getMonthData() {
-    const m = monthSelector.value;
-    if (!appData[m]) {
-      appData[m] = {
-        budget: parseFloat(dailyBudgetInput.value) || 600,
-        entries: [],
-        loans: []
-      };
-    }
-    if (!appData[m].loans) appData[m].loans = [];
-    return appData[m];
-  }
-
-  function saveData() {
-    localStorage.setItem(DATA_KEY, JSON.stringify(appData));
-  }
-
-  function saveAccountsData() {
-    localStorage.setItem(ACC_KEY, JSON.stringify(savedAccounts));
-  }
-
   entryDate.addEventListener('change', () => {
-    const mData = getMonthData();
-    const exists = mData.entries.some(x => x.date === entryDate.value);
+    const exists = cycleState.entries.some(x => x.date === entryDate.value);
     if (exists && editingDateLock !== entryDate.value) {
-      document.getElementById('formMsg').textContent = 'මෙම දිනයේ දත්ත දැනටමත් ඇතුළත් කර ඇත! වෙනස් කිරීමට පහත වගුවේ දිනය මත Touch කරන්න.';
+      document.getElementById('formMsg').textContent = 'මෙම දිනයේ දත්ත දැනටමත් ඇතුළත් කර ඇත! වෙනස් කිරීමට වගුවේ දිනය මත Touch කරන්න.';
     } else if (editingDateLock !== entryDate.value) {
       document.getElementById('formMsg').textContent = '';
     }
   });
 
   dailyBudgetInput.addEventListener('change', () => {
-    const mData = getMonthData();
     const newBudget = parseFloat(dailyBudgetInput.value) || 0;
-    const hasExceeded = mData.entries.some(item => item.mealTotal > newBudget);
+    const hasExceeded = cycleState.entries.some(item => item.mealTotal > newBudget);
     if (hasExceeded) {
       document.getElementById('formMsg').textContent = 'දැනට ඇතුළත් කර ඇති කෑම එකතුවකට වඩා අඩු අයවැයක් ලබා දිය නොහැක!';
-      dailyBudgetInput.value = mData.budget;
+      dailyBudgetInput.value = cycleState.budget;
       return;
     }
     document.getElementById('formMsg').textContent = '';
-    mData.budget = newBudget;
-    mData.entries.forEach(item => {
-      item.mealSaved = mData.budget - item.mealTotal;
+    cycleState.budget = newBudget;
+    cycleState.entries.forEach(item => {
+      item.mealSaved = cycleState.budget - item.mealTotal;
     });
-    saveData();
+    saveState();
     renderUI();
   });
 
   monthSelector.addEventListener('change', () => {
-    const m = monthSelector.value;
-    entryDate.value = `${m}-01`;
-    editingDateLock = null;
-    document.getElementById('formMsg').textContent = '';
-    const mData = getMonthData();
-    dailyBudgetInput.value = mData.budget;
     renderUI();
   });
 
@@ -883,16 +875,15 @@
     msg.textContent = '';
     const date = entryDate.value;
 
-    if (!date.startsWith(monthSelector.value)) {
-      msg.textContent = 'තෝරාගත් මාසයට අදාළ දිනයක් ඇතුළත් කරන්න.';
+    if (!date) {
+      msg.textContent = 'දිනයක් තෝරන්න.';
       return;
     }
 
-    const mData = getMonthData();
-    const existingIndex = mData.entries.findIndex(x => x.date === date);
+    const existingIndex = cycleState.entries.findIndex(x => x.date === date);
 
     if (existingIndex > -1 && editingDateLock !== date) {
-      msg.textContent = 'මෙම දිනයේ දත්ත දැනටමත් ඇතුළත් කර ඇත! නැවත වෙනස් කිරීමට වගුවේ දිනය මත Touch කරන්න.';
+      msg.textContent = 'මෙම දිනයේ දත්ත දැනටමත් ඇතුළත් කර ඇත! වෙනස් කිරීමට වගුවේ දිනය මත Touch කරන්න.';
       return;
     }
 
@@ -902,18 +893,19 @@
     const ex = parseFloat(document.getElementById('extra').value) || 0;
 
     const mealTotal = b + l + d;
+    const budget = cycleState.budget;
 
-    if (mealTotal > mData.budget) {
-      msg.textContent = `කෑම වල එකතුව (රු. ${mealTotal.toFixed(2)}) දෛනික අයවැයට (රු. ${mData.budget.toFixed(2)}) වඩා වැඩි විය නොහැක!`;
+    if (mealTotal > budget) {
+      msg.textContent = `කෑම වල එකතුව (රු. ${mealTotal.toFixed(2)}) දෛනික අයවැයට (රු. ${budget.toFixed(2)}) වඩා වැඩි විය නොහැක!`;
       return;
     }
 
-    const mealSaved = mData.budget - mealTotal;
+    const mealSaved = budget - mealTotal;
     const dayGrandTotal = mealTotal + ex;
 
     let otherSaved = 0;
     let otherExtra = 0;
-    mData.entries.forEach(item => {
+    cycleState.entries.forEach(item => {
       if (item.date !== date) {
         otherSaved += item.mealSaved;
         otherExtra += item.ex;
@@ -931,13 +923,19 @@
     const record = { date, b, l, d, mealTotal, mealSaved, ex, dayGrandTotal };
 
     if (existingIndex > -1) {
-      mData.entries[existingIndex] = record;
+      cycleState.entries[existingIndex] = record;
     } else {
-      mData.entries.push(record);
+      cycleState.entries.push(record);
     }
 
-    mData.entries.sort((a, b) => a.date.localeCompare(b.date));
-    saveData();
+    cycleState.entries.sort((a, b) => a.date.localeCompare(b.date));
+    if (!cycleState.cycleStartDate && cycleState.entries.length > 0) {
+      cycleState.cycleStartDate = cycleState.entries[0].date;
+    } else if (cycleState.entries.length > 0) {
+      cycleState.cycleStartDate = cycleState.entries[0].date;
+    }
+
+    saveState();
 
     editingDateLock = null;
     document.getElementById('breakfast').value = '';
@@ -960,8 +958,7 @@
 
   function editSelectedDate() {
     if (!selectedDateForAction) return;
-    const mData = getMonthData();
-    const item = mData.entries.find(x => x.date === selectedDateForAction);
+    const item = cycleState.entries.find(x => x.date === selectedDateForAction);
     if (item) {
       editingDateLock = item.date;
       entryDate.value = item.date;
@@ -976,12 +973,12 @@
 
   function deleteSelectedDate() {
     if (!selectedDateForAction) return;
-    const mData = getMonthData();
     if (editingDateLock === selectedDateForAction) {
       editingDateLock = null;
     }
-    mData.entries = mData.entries.filter(x => x.date !== selectedDateForAction);
-    saveData();
+    cycleState.entries = cycleState.entries.filter(x => x.date !== selectedDateForAction);
+    cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
+    saveState();
     closeActionModal();
     renderUI();
   }
@@ -1033,18 +1030,28 @@
     }
   }
 
-  function getLoanTotals() {
-    const mData = getMonthData();
+  function getCycleTotals() {
     let totalMealsOnly = 0;
-    mData.entries.forEach(item => {
+    let totalSaved = 0;
+    let totalExtra = 0;
+    let totalDayGrand = 0;
+
+    cycleState.entries.forEach(item => {
       totalMealsOnly += item.mealTotal;
+      totalSaved += item.mealSaved;
+      totalExtra += item.ex;
+      totalDayGrand += item.dayGrandTotal;
     });
+
     let paidLoan = 0;
-    mData.loans.forEach(ln => {
+    cycleState.loans.forEach(ln => {
       paidLoan += ln.amount;
     });
+
     const remainingLoan = Math.max(0, totalMealsOnly - paidLoan);
-    return { totalMealsOnly, paidLoan, remainingLoan };
+    const availableBalance = totalSaved - totalExtra;
+
+    return { totalMealsOnly, paidLoan, remainingLoan, availableBalance, totalDayGrand };
   }
 
   function openLoanModal() {
@@ -1084,9 +1091,9 @@
       return;
     }
 
-    const totals = getLoanTotals();
+    const totals = getCycleTotals();
     if (amount > totals.remainingLoan) {
-      msg.textContent = `ඉතිරි ණය මුදලට (රු. ${totals.remainingLoan.toFixed(2)}) වඩා වැඩි මුදලක් ඇතුළත් කළ නොහැක!`;
+      msg.textContent = `ඉතිරි මුදලට (රු. ${totals.remainingLoan.toFixed(2)}) වඩා වැඩි මුදලක් ඇතුළත් කළ නොහැක!`;
       return;
     }
 
@@ -1098,8 +1105,7 @@
       }
     }
 
-    const mData = getMonthData();
-    mData.loans.push({
+    cycleState.loans.push({
       id: Date.now(),
       dt: dt.replace('T', ' '),
       method,
@@ -1107,7 +1113,7 @@
       accountNo,
       amount
     });
-    saveData();
+    saveState();
 
     document.getElementById('loanCashAmt').value = '';
     document.getElementById('loanDepositedAmt').value = '';
@@ -1116,19 +1122,28 @@
   }
 
   function deleteLoanRecord(id) {
-    const mData = getMonthData();
-    mData.loans = mData.loans.filter(x => x.id !== id);
-    saveData();
+    cycleState.loans = cycleState.loans.filter(x => x.id !== id);
+    saveState();
     renderLoanTable();
     renderUI();
   }
 
+  function completeCurrentCycle() {
+    cycleState.cycleStartDate = null;
+    cycleState.entries = [];
+    cycleState.loans = [];
+    editingDateLock = null;
+    saveState();
+    renderLoanTable();
+    renderUI();
+    closeLoanModal();
+  }
+
   function renderLoanTable() {
-    const mData = getMonthData();
     const tbody = document.getElementById('loanTableBody');
     tbody.innerHTML = '';
 
-    mData.loans.forEach(item => {
+    cycleState.loans.forEach(item => {
       const accInfo = item.method === 'Online'
         ? `${item.bank || '-'} (${item.accountNo || '-'})`
         : '-';
@@ -1143,16 +1158,22 @@
       tbody.appendChild(tr);
     });
 
-    const totals = getLoanTotals();
-    document.getElementById('modalTotalMealDebt').textContent = `මුළු ණය: රු. ${totals.totalMealsOnly.toFixed(2)}`;
+    const totals = getCycleTotals();
+    document.getElementById('modalTotalMealDebt').textContent = `මුළු එකතුව: රු. ${totals.totalMealsOnly.toFixed(2)}`;
     document.getElementById('modalPaidLoan').textContent = `ගෙවූ මුදල: රු. ${totals.paidLoan.toFixed(2)}`;
-    document.getElementById('modalRemainingLoan').textContent = `ඉතිරි ණය: රු. ${totals.remainingLoan.toFixed(2)}`;
+    document.getElementById('modalRemainingLoan').textContent = `ඉතිරි මුදල: රු. ${totals.remainingLoan.toFixed(2)}`;
+  }
+
+  function getPeriodLabel() {
+    if (cycleState.entries.length === 0) return monthSelector.value;
+    const first = cycleState.entries[0].date;
+    const last = cycleState.entries[cycleState.entries.length - 1].date;
+    return first === last ? first : `${first} සිට ${last}`;
   }
 
   function generateMealsJpgCanvas() {
-    const m = monthSelector.value;
-    const mData = getMonthData();
-    const entries = mData.entries;
+    const entries = cycleState.entries;
+    const periodText = getPeriodLabel();
 
     const width = 620;
     const rowHeight = 28;
@@ -1181,7 +1202,7 @@
     ctx.fillText('තුන්වේල කෑම වියදම් වාර්තාව', width / 2, 30);
 
     ctx.font = '13px sans-serif';
-    ctx.fillText(`මාසය: ${m}`, width / 2, 52);
+    ctx.fillText(`කාලසීමාව: ${periodText}`, width / 2, 52);
 
     const startY = headerHeight;
     const cols = [150, 110, 110, 110, 140];
@@ -1284,9 +1305,8 @@
   }
 
   function generateDayGrandTotalJpgCanvas() {
-    const m = monthSelector.value;
-    const mData = getMonthData();
-    const entries = mData.entries;
+    const entries = cycleState.entries;
+    const periodText = getPeriodLabel();
 
     const width = 640;
     const rowHeight = 28;
@@ -1315,7 +1335,7 @@
     ctx.fillText('දවසේ මුළු වියදම් වාර්තාව', width / 2, 30);
 
     ctx.font = '13px sans-serif';
-    ctx.fillText(`මාසය: ${m}`, width / 2, 52);
+    ctx.fillText(`කාලසීමාව: ${periodText}`, width / 2, 52);
 
     const startY = headerHeight;
     const cols = [150, 160, 160, 170];
@@ -1440,13 +1460,11 @@
   }
 
   function downloadMealsDetails() {
-    const m = monthSelector.value;
-    downloadCanvasAsJpg(generateMealsJpgCanvas(), `Meals_Report_${m}.jpg`);
+    downloadCanvasAsJpg(generateMealsJpgCanvas(), `Meals_Report.jpg`);
   }
 
   function downloadDayGrandTotalDetails() {
-    const m = monthSelector.value;
-    downloadCanvasAsJpg(generateDayGrandTotalJpgCanvas(), `Day_Grand_Total_${m}.jpg`);
+    downloadCanvasAsJpg(generateDayGrandTotalJpgCanvas(), `Day_Grand_Total.jpg`);
   }
 
   document.getElementById('mealsDownloadCard').addEventListener('click', downloadMealsDetails);
@@ -1454,23 +1472,17 @@
   document.getElementById('loanOpenCard').addEventListener('click', openLoanModal);
 
   function renderUI() {
-    const mData = getMonthData();
-    dailyBudgetInput.value = mData.budget;
+    dailyBudgetInput.value = cycleState.budget;
 
-    let totalMealsOnly = 0;
-    let totalSaved = 0;
-    let totalExtra = 0;
-    let totalDayGrand = 0;
+    const selectedMonth = monthSelector.value;
+    const filteredEntries = selectedMonth
+      ? cycleState.entries.filter(item => item.date.startsWith(selectedMonth))
+      : cycleState.entries;
 
     const tbody = document.getElementById('recordsTableBody');
     tbody.innerHTML = '';
 
-    mData.entries.forEach(item => {
-      totalMealsOnly += item.mealTotal;
-      totalSaved += item.mealSaved;
-      totalExtra += item.ex;
-      totalDayGrand += item.dayGrandTotal;
-
+    filteredEntries.forEach(item => {
       const tr = document.createElement('tr');
       const dateTd = document.createElement('td');
       dateTd.className = 'date-cell';
@@ -1489,19 +1501,15 @@
       tbody.appendChild(tr);
     });
 
-    let paidLoan = 0;
-    mData.loans.forEach(ln => {
-      paidLoan += ln.amount;
-    });
+    const totals = getCycleTotals();
+    const startLabel = cycleState.entries.length > 0 ? cycleState.entries[0].date : '-';
 
-    const remainingLoan = Math.max(0, totalMealsOnly - paidLoan);
-    const availableBalance = totalSaved - totalExtra;
-
-    document.getElementById('totalMealsOnly').textContent = `රු. ${totalMealsOnly.toFixed(2)}`;
-    document.getElementById('remainingLoanAmount').textContent = `රු. ${remainingLoan.toFixed(2)}`;
-    document.getElementById('paidLoanSub').textContent = `ගෙවූ: රු. ${paidLoan.toFixed(2)}`;
-    document.getElementById('availableBalance').textContent = `රු. ${availableBalance.toFixed(2)}`;
-    document.getElementById('totalDayGrandAmount').textContent = `රු. ${totalDayGrand.toFixed(2)}`;
+    document.getElementById('totalMealsOnly').textContent = `රු. ${totals.totalMealsOnly.toFixed(2)}`;
+    document.getElementById('cycleStartSub').textContent = `ආරම්භය: ${startLabel}`;
+    document.getElementById('remainingLoanAmount').textContent = `රු. ${totals.remainingLoan.toFixed(2)}`;
+    document.getElementById('paidLoanSub').textContent = `ගෙවූ: රු. ${totals.paidLoan.toFixed(2)}`;
+    document.getElementById('availableBalance').textContent = `රු. ${totals.availableBalance.toFixed(2)}`;
+    document.getElementById('totalDayGrandAmount').textContent = `රු. ${totals.totalDayGrand.toFixed(2)}`;
   }
 
   syncScreenVisibility();
