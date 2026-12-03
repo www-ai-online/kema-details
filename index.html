@@ -643,11 +643,16 @@
   monthSelector.value = currentMonth;
   entryDate.value = currentDate;
 
-  let storedPin = localStorage.getItem('mealAppPinCode') || '';
-  let storedMasterPin = localStorage.getItem('mealAppMasterPinCode') || '';
+  const PIN_KEY = 'freshMealAppPin_v1';
+  const MASTER_PIN_KEY = 'freshMealAppMasterPin_v1';
+  const DATA_KEY = 'freshMealAppData_v1';
+  const ACC_KEY = 'freshMealAppAccounts_v1';
+
+  let storedPin = localStorage.getItem(PIN_KEY) || '';
+  let storedMasterPin = localStorage.getItem(MASTER_PIN_KEY) || '';
   let isUnlocked = false;
-  let appData = JSON.parse(localStorage.getItem('mealBudgetAppV5')) || {};
-  let savedAccounts = JSON.parse(localStorage.getItem('mealSavedAccountsV1')) || [];
+  let appData = JSON.parse(localStorage.getItem(DATA_KEY)) || {};
+  let savedAccounts = JSON.parse(localStorage.getItem(ACC_KEY)) || [];
   let selectedDateForAction = null;
   let editingDateLock = null;
 
@@ -699,7 +704,7 @@
         return;
       }
       storedPin = pinVal;
-      localStorage.setItem('mealAppPinCode', storedPin);
+      localStorage.setItem(PIN_KEY, storedPin);
       isUnlocked = true;
       syncScreenVisibility();
       return;
@@ -781,7 +786,7 @@
         return;
       }
       storedPin = nxt;
-      localStorage.setItem('mealAppPinCode', storedPin);
+      localStorage.setItem(PIN_KEY, storedPin);
     }
 
     if (wantsMasterPinChange) {
@@ -796,7 +801,7 @@
         return;
       }
       storedMasterPin = mNxt;
-      localStorage.setItem('mealAppMasterPinCode', storedMasterPin);
+      localStorage.setItem(MASTER_PIN_KEY, storedMasterPin);
     }
 
     msg.className = 'ok-msg';
@@ -828,11 +833,11 @@
   }
 
   function saveData() {
-    localStorage.setItem('mealBudgetAppV5', JSON.stringify(appData));
+    localStorage.setItem(DATA_KEY, JSON.stringify(appData));
   }
 
   function saveAccountsData() {
-    localStorage.setItem('mealSavedAccountsV1', JSON.stringify(savedAccounts));
+    localStorage.setItem(ACC_KEY, JSON.stringify(savedAccounts));
   }
 
   entryDate.addEventListener('change', () => {
