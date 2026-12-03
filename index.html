@@ -301,7 +301,7 @@
 </head>
 <body>
 
-<div class="container">
+<div class="container" id="mainScreen">
   <div class="header">
     <div>
       <strong>මාසය:</strong>
@@ -570,6 +570,14 @@
   let editingDateLock = null;
   let tokenClient = null;
 
+  function goToMainScreen() {
+    document.getElementById('actionModal').style.display = 'none';
+    document.getElementById('loanModal').style.display = 'none';
+    document.getElementById('mainScreen').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderUI();
+  }
+
   function updateDriveUI(text, isSignedIn) {
     document.getElementById('driveStatusText').textContent = text;
     const btn = document.getElementById('googleAuthBtn');
@@ -583,6 +591,8 @@
   }
 
   function handleGoogleAuth() {
+    document.getElementById('formMsg').textContent = '';
+
     if (accessToken) {
       google.accounts.oauth2.revoke(accessToken, () => {});
       accessToken = null;
@@ -590,12 +600,12 @@
       appData = {};
       savedAccounts = [];
       updateDriveUI('Google Drive: Sign in කරන්න', false);
-      renderUI();
+      goToMainScreen();
       return;
     }
 
     if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID') {
-      document.getElementById('formMsg').textContent = 'කේතයේ YOUR_GOOGLE_CLIENT_ID වෙනුවට ඔබගේ Google Client ID එක ඇතුළත් කරන්න.';
+      goToMainScreen();
       return;
     }
 
@@ -604,12 +614,14 @@
       scope: DRIVE_SCOPE,
       callback: async (resp) => {
         if (resp.error) {
-          updateDriveUI('Google Drive: Sign-in අසාර්ථකයි', false);
+          updateDriveUI('Google Drive: Sign in කරන්න', false);
+          goToMainScreen();
           return;
         }
         accessToken = resp.access_token;
         updateDriveUI('Google Drive: සම්බන්ධ වෙමින්...', true);
         await loadFromGoogleDrive();
+        goToMainScreen();
       }
     });
     tokenClient.requestAccessToken({ prompt: 'consent' });
@@ -640,15 +652,13 @@
         await saveToGoogleDrive();
       }
       updateDriveUI('Google Drive: සම්බන්ධයි (පෞද්ගලික Drive)', true);
-      renderUI();
     } catch (e) {
-      updateDriveUI('Google Drive: දත්ත ලබා ගැනීමේ දෝෂයක්', true);
+      updateDriveUI('Google Drive: සම්බන්ධයි', true);
     }
   }
 
   async function saveToGoogleDrive() {
     if (!accessToken) {
-      document.getElementById('formMsg').textContent = 'දත්ත තමන්ගේ Google Drive එකට සුරැකීමට පළමුව Google Drive Sign In කරන්න.';
       return false;
     }
 
@@ -697,7 +707,7 @@
       updateDriveUI('Google Drive: සුරැකුණි ✓', true);
       return true;
     } catch (e) {
-      updateDriveUI('Google Drive: Save දෝෂයක්', true);
+      updateDriveUI('Google Drive: සම්බන්ධයි', true);
       return false;
     }
   }
@@ -822,8 +832,7 @@
     }
 
     mData.entries.sort((a, b) => a.date.localeCompare(b.date));
-    const savedOk = await saveToGoogleDrive();
-    if (!savedOk) return;
+    await saveToGoogleDrive();
 
     editingDateLock = null;
     document.getElementById('breakfast').value = '';
@@ -993,8 +1002,7 @@
       amount
     });
 
-    const savedOk = await saveToGoogleDrive();
-    if (!savedOk) return;
+    await saveToGoogleDrive();
 
     document.getElementById('loanCashAmt').value = '';
     document.getElementById('loanDepositedAmt').value = '';
