@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="කෑම වියදම්">
-<title>දෛනික ආහාර වියදම් කළමනාකරු</title>
+<title>දෛනික ආහාර වියදම් කළමනාකරු (Google Drive)</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   * {
     box-sizing: border-box;
@@ -22,7 +23,7 @@
   }
   .pin-screen {
     max-width: 300px;
-    margin: 50px auto;
+    margin: 40px auto;
     background: #fff;
     padding: 16px;
     border-radius: 8px;
@@ -43,6 +44,31 @@
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     margin-bottom: 8px;
+  }
+  .drive-connect-box {
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    padding: 10px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+  }
+  .btn-drive {
+    background: #0f9d58;
+    color: #fff;
+    padding: 7px 10px;
+    border-radius: 4px;
+    font-weight: bold;
+    width: 100%;
+  }
+  .btn-drive:hover {
+    background: #0b8043;
+  }
+  .sync-badge {
+    background: #dbeafe;
+    color: #1e3a8a;
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-weight: bold;
   }
   .container {
     display: none;
@@ -186,6 +212,10 @@
   }
   button:hover {
     background: #1d4ed8;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
   .date-lookup-box {
     display: none;
@@ -438,10 +468,24 @@
 <body>
 
 <div class="pin-screen" id="pinScreen">
-  <div class="pin-title" id="pinScreenTitle">දෛනික ආහාර වියදම් කළමනාකරු</div>
-  <input type="password" class="pin-input" id="pinInput" maxlength="8" inputmode="numeric" placeholder="****">
-  <input type="password" class="pin-input" id="pinConfirmInput" maxlength="8" inputmode="numeric" placeholder="Confirm PIN" style="display:none;">
-  <button type="button" id="pinSubmitBtn" onclick="handlePinScreenSubmit()">ඇතුළු වන්න</button>
+  <div class="pin-title" id="pinScreenTitle">Google Drive සම්බන්ධ කරන්න</div>
+
+  <div class="drive-connect-box" id="driveConnectBox">
+    <div style="margin-bottom:6px; color:#1e3a8a; font-weight:bold;">
+      සියලුම දත්ත ඔබගේ Google Drive ගිණුමේ පමණක් සුරැකේ.
+    </div>
+    <button type="button" class="btn-drive" id="connectDriveBtn" onclick="connectGoogleDrive()">
+      Google Drive සමඟ සම්බන්ධ වන්න
+    </button>
+    <div id="driveStatusMsg" class="ok-msg"></div>
+  </div>
+
+  <div id="pinEntrySection" style="display:none;">
+    <input type="password" class="pin-input" id="pinInput" maxlength="8" inputmode="numeric" placeholder="****">
+    <input type="password" class="pin-input" id="pinConfirmInput" maxlength="8" inputmode="numeric" placeholder="Confirm PIN" style="display:none;">
+    <button type="button" id="pinSubmitBtn" onclick="handlePinScreenSubmit()">ඇතුළු වන්න</button>
+  </div>
+
   <div id="pinMsg" class="msg"></div>
 </div>
 
@@ -456,6 +500,7 @@
       <input type="number" id="dailyBudgetInput" style="width: 55px;" value="600">
     </div>
     <div class="top-actions">
+      <span class="sync-badge" id="syncBadge">Drive: Ready</span>
       <button type="button" class="btn-top" onclick="openPinChangeModal()">PIN Change</button>
       <button type="button" class="btn-lock" onclick="lockApp()">Lock</button>
     </div>
@@ -709,6 +754,15 @@
 </div>
 
 <script>
+  const GOOGLE_CLIENT_ID = '471267629567-jjap36kkelpok84qsq5ke2qfgb5l4sq2.apps.googleusercontent.com';
+  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+  const DRIVE_FILE_NAME = 'MealManager_DriveOnly_DB.json';
+
+  let driveAccessToken = null;
+  let driveFileId = null;
+  let tokenClient = null;
+  let isDriveConnected = false;
+
   (function setFoodAppIcon() {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -802,44 +856,160 @@
   monthSelector.value = currentMonth;
   entryDate.value = currentDate;
 
-  const PIN_KEY = 'freshMealAppPin_v4';
-  const MASTER_PIN_KEY = 'freshMealAppMasterPin_v4';
-  const STATE_KEY = 'freshMealCycleState_v4';
-  const HISTORY_KEY = 'freshMealPastCycles_v4';
-  const ARCHIVE_DAYS_KEY = 'freshMealDayArchive_v4';
-  const ACC_KEY = 'freshMealAppAccounts_v4';
-
-  let storedPin = localStorage.getItem(PIN_KEY) || '';
-  let storedMasterPin = localStorage.getItem(MASTER_PIN_KEY) || '';
+  let storedPin = '';
+  let storedMasterPin = '';
   let isUnlocked = false;
 
-  let cycleState = JSON.parse(localStorage.getItem(STATE_KEY)) || {
+  let cycleState = {
     budget: 600,
     cycleStartDate: null,
     entries: [],
     loans: []
   };
 
-  let pastCycles = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
-  let dayArchive = JSON.parse(localStorage.getItem(ARCHIVE_DAYS_KEY)) || {};
-  let savedAccounts = JSON.parse(localStorage.getItem(ACC_KEY)) || [];
+  let pastCycles = [];
+  let dayArchive = {};
+  let savedAccounts = [];
   let selectedDateForAction = null;
   let editingDateLock = null;
 
-  function saveState() {
-    localStorage.setItem(STATE_KEY, JSON.stringify(cycleState));
+  function setSyncStatus(text, isError = false) {
+    const badge = document.getElementById('syncBadge');
+    if (badge) {
+      badge.textContent = text;
+      badge.style.background = isError ? '#fee2e2' : '#dbeafe';
+      badge.style.color = isError ? '#991b1b' : '#1e3a8a';
+    }
   }
 
-  function saveHistory() {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(pastCycles));
+  function initGoogleTokenClient() {
+    if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
+    if (!tokenClient) {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_SCOPE,
+        callback: async (resp) => {
+          if (resp.error) {
+            document.getElementById('pinMsg').textContent = 'Google Drive සම්බන්ධ වීම අසාර්ථකයි.';
+            document.getElementById('connectDriveBtn').disabled = false;
+            return;
+          }
+          driveAccessToken = resp.access_token;
+          isDriveConnected = true;
+          document.getElementById('connectDriveBtn').disabled = true;
+          document.getElementById('driveStatusMsg').textContent = 'Google Drive දත්ත පූරණය වෙමින් පවතී...';
+          await loadAllDataFromGoogleDrive();
+        }
+      });
+    }
+    return true;
   }
 
-  function saveDayArchive() {
-    localStorage.setItem(ARCHIVE_DAYS_KEY, JSON.stringify(dayArchive));
+  function connectGoogleDrive() {
+    document.getElementById('pinMsg').textContent = '';
+    if (!initGoogleTokenClient()) {
+      document.getElementById('pinMsg').textContent = 'Google API තවම පූරණය වෙමින් පවතී. මොහොතකින් නැවත උත්සාහ කරන්න.';
+      return;
+    }
+    tokenClient.requestAccessToken({ prompt: isDriveConnected ? '' : 'consent' });
   }
 
-  function saveAccountsData() {
-    localStorage.setItem(ACC_KEY, JSON.stringify(savedAccounts));
+  async function driveFetch(url, options = {}) {
+    if (!driveAccessToken) throw new Error('No Drive token');
+    const headers = Object.assign({}, options.headers || {}, {
+      'Authorization': `Bearer ${driveAccessToken}`
+    });
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401) {
+      isDriveConnected = false;
+      driveAccessToken = null;
+      setSyncStatus('Drive: Re-login', true);
+      throw new Error('Drive session expired');
+    }
+    if (!res.ok) {
+      throw new Error(`Drive API error: ${res.status}`);
+    }
+    return res;
+  }
+
+  async function findOrCreateDriveFile() {
+    const query = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+    const searchUrl = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name)`;
+    const searchRes = await driveFetch(searchUrl);
+    const searchData = await searchRes.json();
+
+    if (searchData.files && searchData.files.length > 0) {
+      driveFileId = searchData.files[0].id;
+      return false;
+    }
+
+    const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: DRIVE_FILE_NAME,
+        parents: ['appDataFolder'],
+        mimeType: 'application/json'
+      })
+    });
+    const created = await createRes.json();
+    driveFileId = created.id;
+    return true;
+  }
+
+  async function loadAllDataFromGoogleDrive() {
+    try {
+      const isNew = await findOrCreateDriveFile();
+      if (!isNew && driveFileId) {
+        const contentRes = await driveFetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`);
+        const payload = await contentRes.json();
+        if (payload && typeof payload === 'object') {
+          storedPin = payload.pin || '';
+          storedMasterPin = payload.masterPin || '';
+          cycleState = payload.cycleState || { budget: 600, cycleStartDate: null, entries: [], loans: [] };
+          pastCycles = Array.isArray(payload.pastCycles) ? payload.pastCycles : [];
+          dayArchive = payload.dayArchive || {};
+          savedAccounts = Array.isArray(payload.savedAccounts) ? payload.savedAccounts : [];
+        }
+      } else {
+        await syncAllDataToGoogleDrive();
+      }
+      document.getElementById('driveStatusMsg').textContent = 'Google Drive සම්බන්ධ විය ✓';
+      setSyncStatus('Drive: Saved');
+      syncScreenVisibility();
+    } catch (err) {
+      document.getElementById('pinMsg').textContent = 'Google Drive දත්ත ලබා ගැනීම අසාර්ථකයි.';
+      document.getElementById('connectDriveBtn').disabled = false;
+    }
+  }
+
+  let saveQueuePromise = Promise.resolve();
+  function syncAllDataToGoogleDrive() {
+    if (!driveAccessToken || !driveFileId) return Promise.resolve();
+    setSyncStatus('Drive: Saving...');
+    const payload = JSON.stringify({
+      pin: storedPin,
+      masterPin: storedMasterPin,
+      cycleState,
+      pastCycles,
+      dayArchive,
+      savedAccounts,
+      updatedAt: new Date().toISOString()
+    });
+
+    saveQueuePromise = saveQueuePromise.then(async () => {
+      try {
+        await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=media`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload
+        });
+        setSyncStatus('Drive: Saved ✓');
+      } catch (e) {
+        setSyncStatus('Drive: Error!', true);
+      }
+    });
+    return saveQueuePromise;
   }
 
   function upsertDayArchive(record, cycleLabel) {
@@ -847,13 +1017,11 @@
       ...record,
       cycleLabel: cycleLabel || 'වත්මන් වාරය'
     };
-    saveDayArchive();
   }
 
   function removeDayArchive(date) {
     if (dayArchive[date]) {
       delete dayArchive[date];
-      saveDayArchive();
     }
   }
 
@@ -894,9 +1062,18 @@
   function syncScreenVisibility() {
     const pinScreen = document.getElementById('pinScreen');
     const mainScreen = document.getElementById('mainScreen');
+    const pinEntrySection = document.getElementById('pinEntrySection');
     const pinConfirm = document.getElementById('pinConfirmInput');
     const pinBtn = document.getElementById('pinSubmitBtn');
     const pinTitle = document.getElementById('pinScreenTitle');
+
+    if (!isDriveConnected) {
+      mainScreen.style.display = 'none';
+      pinScreen.style.display = 'block';
+      pinEntrySection.style.display = 'none';
+      pinTitle.textContent = 'Google Drive සම්බන්ධ කරන්න';
+      return;
+    }
 
     if (isUnlocked) {
       pinScreen.style.display = 'none';
@@ -905,6 +1082,7 @@
     } else {
       mainScreen.style.display = 'none';
       pinScreen.style.display = 'block';
+      pinEntrySection.style.display = 'block';
       document.getElementById('pinInput').value = '';
       pinConfirm.value = '';
       document.getElementById('pinMsg').textContent = '';
@@ -925,7 +1103,7 @@
     }
   }
 
-  function handlePinScreenSubmit() {
+  async function handlePinScreenSubmit() {
     const pinVal = document.getElementById('pinInput').value.trim();
     const confirmVal = document.getElementById('pinConfirmInput').value.trim();
     const pinMsg = document.getElementById('pinMsg');
@@ -940,7 +1118,7 @@
         return;
       }
       storedPin = pinVal;
-      localStorage.setItem(PIN_KEY, storedPin);
+      await syncAllDataToGoogleDrive();
       isUnlocked = true;
       syncScreenVisibility();
       return;
@@ -985,7 +1163,7 @@
     document.getElementById('pinChangeModal').style.display = 'none';
   }
 
-  function savePins() {
+  async function savePins() {
     const cur = document.getElementById('currentPinInput').value.trim();
     const nxt = document.getElementById('newPinInput').value.trim();
     const cnf = document.getElementById('confirmNewPinInput').value.trim();
@@ -1022,7 +1200,6 @@
         return;
       }
       storedPin = nxt;
-      localStorage.setItem(PIN_KEY, storedPin);
     }
 
     if (wantsMasterPinChange) {
@@ -1037,11 +1214,11 @@
         return;
       }
       storedMasterPin = mNxt;
-      localStorage.setItem(MASTER_PIN_KEY, storedMasterPin);
     }
 
+    await syncAllDataToGoogleDrive();
     msg.className = 'ok-msg';
-    msg.textContent = 'සාර්ථකව සුරැකුණි.';
+    msg.textContent = 'Google Drive හි සුරැකුණි.';
     setTimeout(() => closePinChangeModal(), 700);
   }
 
@@ -1079,7 +1256,7 @@
       item.mealSaved = cycleState.budget - item.mealTotal;
       upsertDayArchive(item, 'වත්මන් වාරය');
     });
-    saveState();
+    syncAllDataToGoogleDrive();
     renderUI();
   });
 
@@ -1149,7 +1326,7 @@
     cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
 
     upsertDayArchive(record, 'වත්මන් වාරය');
-    saveState();
+    syncAllDataToGoogleDrive();
 
     editingDateLock = null;
     document.getElementById('breakfast').value = '';
@@ -1195,7 +1372,7 @@
     cycleState.entries = cycleState.entries.filter(x => x.date !== targetDate);
     cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
     removeDayArchive(targetDate);
-    saveState();
+    syncAllDataToGoogleDrive();
     closeActionModal();
     renderUI();
   }
@@ -1232,7 +1409,7 @@
     const exists = savedAccounts.some(a => a.bank === bank && a.accountNo === accountNo);
     if (!exists) {
       savedAccounts.push({ bank, accountNo });
-      saveAccountsData();
+      syncAllDataToGoogleDrive();
       renderSavedAccountsDropdown();
     }
   }
@@ -1334,7 +1511,6 @@
       const exists = savedAccounts.some(a => a.bank === bank && a.accountNo === accountNo);
       if (!exists) {
         savedAccounts.push({ bank, accountNo });
-        saveAccountsData();
       }
     }
 
@@ -1346,7 +1522,7 @@
       accountNo,
       amount
     });
-    saveState();
+    syncAllDataToGoogleDrive();
 
     document.getElementById('loanCashAmt').value = '';
     document.getElementById('loanDepositedAmt').value = '';
@@ -1356,7 +1532,7 @@
 
   function deleteLoanRecord(id) {
     cycleState.loans = cycleState.loans.filter(x => x.id !== id);
-    saveState();
+    syncAllDataToGoogleDrive();
     renderLoanTable();
     renderUI();
   }
@@ -1382,7 +1558,6 @@
       if (pastCycles.length > 3) {
         pastCycles = pastCycles.slice(0, 3);
       }
-      saveHistory();
 
       pastCycles.forEach((cyc, idx) => {
         (cyc.entries || []).forEach(en => {
@@ -1395,7 +1570,7 @@
     cycleState.entries = [];
     cycleState.loans = [];
     editingDateLock = null;
-    saveState();
+    syncAllDataToGoogleDrive();
 
     hideCycleConfirm();
     renderLoanTable();
