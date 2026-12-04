@@ -209,6 +209,7 @@
     cursor: pointer;
     font-weight: bold;
     width: 100%;
+    touch-action: manipulation;
   }
   button:hover {
     background: #1d4ed8;
@@ -497,7 +498,7 @@
     </div>
     <div>
       <strong>දෛනික අයවැය (රු.):</strong>
-      <input type="number" id="dailyBudgetInput" style="width: 55px;" value="600">
+      <input type="text" inputmode="decimal" id="dailyBudgetInput" style="width: 55px;" value="600">
     </div>
     <div class="top-actions">
       <span class="sync-badge" id="syncBadge">Drive: Ready</span>
@@ -536,22 +537,22 @@
       </div>
       <div>
         <label>උදේ (රු.)</label>
-        <input type="number" id="breakfast" placeholder="0" min="0">
+        <input type="text" inputmode="decimal" id="breakfast" placeholder="0">
       </div>
       <div>
         <label>දවල් (රු.)</label>
-        <input type="number" id="lunch" placeholder="0" min="0">
+        <input type="text" inputmode="decimal" id="lunch" placeholder="0">
       </div>
       <div>
         <label>රාත්‍රී (රු.)</label>
-        <input type="number" id="dinner" placeholder="0" min="0">
+        <input type="text" inputmode="decimal" id="dinner" placeholder="0">
       </div>
       <div>
         <label>අමතර (රු.)</label>
-        <input type="number" id="extra" placeholder="0" min="0">
+        <input type="text" inputmode="decimal" id="extra" placeholder="0">
       </div>
     </div>
-    <button onclick="saveDailyEntry()">දෛනික වියදම සුරකින්න</button>
+    <button type="button" onclick="saveDailyEntry()">දෛනික වියදම සුරකින්න</button>
     <div id="formMsg" class="msg"></div>
 
     <div class="date-lookup-box" id="dateLookupBox">
@@ -624,9 +625,9 @@
   <div class="modal-box" style="max-width: 240px; text-align: center;">
     <div class="modal-title" id="modalDateLabel"></div>
     <div class="modal-btns">
-      <button class="btn-edit" onclick="editSelectedDate()">වෙනස් කරන්න</button>
-      <button class="btn-delete" onclick="deleteSelectedDate()">Delete</button>
-      <button class="btn-cancel" onclick="closeActionModal()">වසන්න</button>
+      <button type="button" class="btn-edit" onclick="editSelectedDate()">වෙනස් කරන්න</button>
+      <button type="button" class="btn-delete" onclick="deleteSelectedDate()">Delete</button>
+      <button type="button" class="btn-cancel" onclick="closeActionModal()">වසන්න</button>
     </div>
   </div>
 </div>
@@ -675,17 +676,17 @@
         </div>
         <div>
           <label>තැන්පත් කළ මුදල (රු.)</label>
-          <input type="number" id="loanDepositedAmt" placeholder="0" min="0">
+          <input type="text" inputmode="decimal" id="loanDepositedAmt" placeholder="0">
         </div>
       </div>
     </div>
 
     <div id="cashAmountRow" style="margin-bottom: 5px;">
       <label>ලබා දුන් මුදල (රු.)</label>
-      <input type="number" id="loanCashAmt" placeholder="0" min="0">
+      <input type="text" inputmode="decimal" id="loanCashAmt" placeholder="0">
     </div>
 
-    <button onclick="addLoanRecord()">ගෙවූ මුදල ඇතුළත් කරන්න</button>
+    <button type="button" onclick="addLoanRecord()">ගෙවූ මුදල ඇතුළත් කරන්න</button>
     <div id="loanMsg" class="msg"></div>
 
     <table>
@@ -711,7 +712,7 @@
       </div>
     </div>
 
-    <button class="btn-cancel" style="margin-top: 6px; width: 100%;" onclick="closeLoanModal()">වසන්න</button>
+    <button type="button" class="btn-cancel" style="margin-top: 6px; width: 100%;" onclick="closeLoanModal()">වසන්න</button>
   </div>
 </div>
 
@@ -749,7 +750,7 @@
       <tbody id="detailLoansBody"></tbody>
     </table>
 
-    <button class="btn-cancel" style="margin-top: 8px; width: 100%;" onclick="closeCycleDetailModal()">වසන්න</button>
+    <button type="button" class="btn-cancel" style="margin-top: 8px; width: 100%;" onclick="closeCycleDetailModal()">වසන්න</button>
   </div>
 </div>
 
@@ -757,6 +758,7 @@
   const GOOGLE_CLIENT_ID = '471267629567-cngkfqvcc6tiu49v33qhd95ldvfc18uu.apps.googleusercontent.com';
   const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
   const DRIVE_FILE_NAME = 'MealManager_DriveOnly_DB.json';
+  const SAFE_BACKUP_KEY = 'MealManager_SafeBackup_v1';
 
   let driveAccessToken = null;
   let driveFileId = null;
@@ -872,6 +874,78 @@
   let savedAccounts = [];
   let selectedDateForAction = null;
   let editingDateLock = null;
+  let renderRafId = null;
+
+  function parseDecimalFast(val) {
+    if (val === null || val === undefined) return 0;
+    const cleaned = String(val).replace(/[^0-9.]/g, '');
+    const num = parseFloat(cleaned);
+    return Number.isFinite(num) && num >= 0 ? num : 0;
+  }
+
+  function sanitizeDecimalInputEl(el) {
+    if (!el) return;
+    const raw = el.value;
+    const cleaned = raw.replace(/[^0-9.]/g, '');
+    const parts = cleaned.split('.');
+    const normalized = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : cleaned;
+    if (raw !== normalized) {
+      el.value = normalized;
+    }
+  }
+
+  ['dailyBudgetInput', 'breakfast', 'lunch', 'dinner', 'extra', 'loanDepositedAmt', 'loanCashAmt'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => sanitizeDecimalInputEl(el));
+    }
+  });
+
+  function readSafeBackup() {
+    try {
+      const raw = localStorage.getItem(SAFE_BACKUP_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeSafeBackup(obj) {
+    try {
+      localStorage.setItem(SAFE_BACKUP_KEY, JSON.stringify(obj));
+    } catch (_) {}
+  }
+
+  function applySafePayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.pin) storedPin = String(payload.pin);
+    if (payload.masterPin) storedMasterPin = String(payload.masterPin);
+
+    if (payload.cycleState && typeof payload.cycleState === 'object') {
+      const cs = payload.cycleState;
+      cycleState = {
+        budget: Number.isFinite(Number(cs.budget)) ? Number(cs.budget) : (cycleState.budget || 600),
+        cycleStartDate: cs.cycleStartDate || null,
+        entries: Array.isArray(cs.entries) ? cs.entries : [],
+        loans: Array.isArray(cs.loans) ? cs.loans : []
+      };
+    }
+
+    if (Array.isArray(payload.pastCycles) && payload.pastCycles.length > 0) {
+      pastCycles = payload.pastCycles.slice(0, 3);
+    } else if (Array.isArray(payload.pastCycles) && pastCycles.length === 0) {
+      pastCycles = [];
+    }
+
+    if (payload.dayArchive && typeof payload.dayArchive === 'object') {
+      dayArchive = { ...dayArchive, ...payload.dayArchive };
+    }
+
+    if (Array.isArray(payload.savedAccounts) && payload.savedAccounts.length > 0) {
+      savedAccounts = payload.savedAccounts;
+    }
+  }
 
   function setSyncStatus(text, isError = false) {
     const badge = document.getElementById('syncBadge');
@@ -958,18 +1032,27 @@
   }
 
   async function loadAllDataFromGoogleDrive() {
+    const localBackup = readSafeBackup();
+    if (localBackup) {
+      applySafePayload(localBackup);
+    }
+
     try {
       const isNew = await findOrCreateDriveFile();
       if (!isNew && driveFileId) {
         const contentRes = await driveFetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`);
-        const payload = await contentRes.json();
-        if (payload && typeof payload === 'object') {
-          storedPin = payload.pin || '';
-          storedMasterPin = payload.masterPin || '';
-          cycleState = payload.cycleState || { budget: 600, cycleStartDate: null, entries: [], loans: [] };
-          pastCycles = Array.isArray(payload.pastCycles) ? payload.pastCycles : [];
-          dayArchive = payload.dayArchive || {};
-          savedAccounts = Array.isArray(payload.savedAccounts) ? payload.savedAccounts : [];
+        const text = await contentRes.text();
+        if (text && text.trim()) {
+          const payload = JSON.parse(text);
+          applySafePayload(payload);
+          writeSafeBackup({
+            pin: storedPin,
+            masterPin: storedMasterPin,
+            cycleState,
+            pastCycles,
+            dayArchive,
+            savedAccounts
+          });
         }
       } else {
         await syncAllDataToGoogleDrive();
@@ -985,17 +1068,20 @@
 
   let saveQueuePromise = Promise.resolve();
   function syncAllDataToGoogleDrive() {
-    if (!driveAccessToken || !driveFileId) return Promise.resolve();
-    setSyncStatus('Drive: Saving...');
-    const payload = JSON.stringify({
+    const snapshot = {
       pin: storedPin,
       masterPin: storedMasterPin,
-      cycleState,
-      pastCycles,
-      dayArchive,
-      savedAccounts,
+      cycleState: JSON.parse(JSON.stringify(cycleState)),
+      pastCycles: JSON.parse(JSON.stringify(pastCycles)),
+      dayArchive: JSON.parse(JSON.stringify(dayArchive)),
+      savedAccounts: JSON.parse(JSON.stringify(savedAccounts)),
       updatedAt: new Date().toISOString()
-    });
+    };
+    writeSafeBackup(snapshot);
+
+    if (!driveAccessToken || !driveFileId) return Promise.resolve();
+    setSyncStatus('Drive: Saving...');
+    const payload = JSON.stringify(snapshot);
 
     saveQueuePromise = saveQueuePromise.then(async () => {
       try {
@@ -1006,10 +1092,18 @@
         });
         setSyncStatus('Drive: Saved ✓');
       } catch (e) {
-        setSyncStatus('Drive: Error!', true);
+        setSyncStatus('Drive: Backup OK', true);
       }
     });
     return saveQueuePromise;
+  }
+
+  function scheduleRenderUI() {
+    if (renderRafId !== null) return;
+    renderRafId = requestAnimationFrame(() => {
+      renderRafId = null;
+      renderUI();
+    });
   }
 
   function upsertDayArchive(record, cycleLabel) {
@@ -1118,9 +1212,9 @@
         return;
       }
       storedPin = pinVal;
-      await syncAllDataToGoogleDrive();
       isUnlocked = true;
       syncScreenVisibility();
+      await syncAllDataToGoogleDrive();
       return;
     }
 
@@ -1243,7 +1337,7 @@
   });
 
   dailyBudgetInput.addEventListener('change', () => {
-    const newBudget = parseFloat(dailyBudgetInput.value) || 0;
+    const newBudget = parseDecimalFast(dailyBudgetInput.value);
     const hasExceeded = cycleState.entries.some(item => item.mealTotal > newBudget);
     if (hasExceeded) {
       document.getElementById('formMsg').textContent = 'දැනට ඇතුළත් කර ඇති කෑම එකතුවකට වඩා අඩු අයවැයක් ලබා දිය නොහැක!';
@@ -1256,12 +1350,12 @@
       item.mealSaved = cycleState.budget - item.mealTotal;
       upsertDayArchive(item, 'වත්මන් වාරය');
     });
+    scheduleRenderUI();
     syncAllDataToGoogleDrive();
-    renderUI();
   });
 
   monthSelector.addEventListener('change', () => {
-    renderUI();
+    scheduleRenderUI();
   });
 
   function saveDailyEntry() {
@@ -1281,10 +1375,10 @@
       return;
     }
 
-    const b = parseFloat(document.getElementById('breakfast').value) || 0;
-    const l = parseFloat(document.getElementById('lunch').value) || 0;
-    const d = parseFloat(document.getElementById('dinner').value) || 0;
-    const ex = parseFloat(document.getElementById('extra').value) || 0;
+    const b = parseDecimalFast(document.getElementById('breakfast').value);
+    const l = parseDecimalFast(document.getElementById('lunch').value);
+    const d = parseDecimalFast(document.getElementById('dinner').value);
+    const ex = parseDecimalFast(document.getElementById('extra').value);
 
     const mealTotal = b + l + d;
     const budget = cycleState.budget;
@@ -1326,14 +1420,15 @@
     cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
 
     upsertDayArchive(record, 'වත්මන් වාරය');
-    syncAllDataToGoogleDrive();
 
     editingDateLock = null;
     document.getElementById('breakfast').value = '';
     document.getElementById('lunch').value = '';
     document.getElementById('dinner').value = '';
     document.getElementById('extra').value = '';
+
     renderUI();
+    syncAllDataToGoogleDrive();
   }
 
   function openActionModal(date) {
@@ -1372,9 +1467,9 @@
     cycleState.entries = cycleState.entries.filter(x => x.date !== targetDate);
     cycleState.cycleStartDate = cycleState.entries.length > 0 ? cycleState.entries[0].date : null;
     removeDayArchive(targetDate);
-    syncAllDataToGoogleDrive();
     closeActionModal();
     renderUI();
+    syncAllDataToGoogleDrive();
   }
 
   function toggleOnlineFields() {
@@ -1491,9 +1586,9 @@
     if (method === 'Online') {
       bank = document.getElementById('loanBankName').value.trim();
       accountNo = document.getElementById('loanAccountNo').value.trim();
-      amount = parseFloat(document.getElementById('loanDepositedAmt').value) || 0;
+      amount = parseDecimalFast(document.getElementById('loanDepositedAmt').value);
     } else {
-      amount = parseFloat(document.getElementById('loanCashAmt').value) || 0;
+      amount = parseDecimalFast(document.getElementById('loanCashAmt').value);
     }
 
     if (amount <= 0) {
@@ -1522,19 +1617,19 @@
       accountNo,
       amount
     });
-    syncAllDataToGoogleDrive();
 
     document.getElementById('loanCashAmt').value = '';
     document.getElementById('loanDepositedAmt').value = '';
     renderLoanTable();
     renderUI();
+    syncAllDataToGoogleDrive();
   }
 
   function deleteLoanRecord(id) {
     cycleState.loans = cycleState.loans.filter(x => x.id !== id);
-    syncAllDataToGoogleDrive();
     renderLoanTable();
     renderUI();
+    syncAllDataToGoogleDrive();
   }
 
   function completeCurrentCycle() {
@@ -1570,12 +1665,12 @@
     cycleState.entries = [];
     cycleState.loans = [];
     editingDateLock = null;
-    syncAllDataToGoogleDrive();
 
     hideCycleConfirm();
     renderLoanTable();
     renderUI();
     closeLoanModal();
+    syncAllDataToGoogleDrive();
   }
 
   function openCycleDetailModal(index) {
@@ -1996,7 +2091,9 @@
   document.getElementById('loanOpenCard').addEventListener('click', openLoanModal);
 
   function renderUI() {
-    dailyBudgetInput.value = cycleState.budget;
+    if (document.activeElement !== dailyBudgetInput) {
+      dailyBudgetInput.value = cycleState.budget;
+    }
 
     const selectedMonth = monthSelector.value;
     const filteredEntries = selectedMonth
@@ -2004,7 +2101,7 @@
       : cycleState.entries;
 
     const tbody = document.getElementById('recordsTableBody');
-    tbody.innerHTML = '';
+    const frag = document.createDocumentFragment();
 
     filteredEntries.forEach(item => {
       const tr = document.createElement('tr');
@@ -2022,8 +2119,11 @@
         <td>${item.ex}</td>
         <td style="background:#eff6ff; font-weight:bold;">${item.dayGrandTotal}</td>
       `);
-      tbody.appendChild(tr);
+      frag.appendChild(tr);
     });
+
+    tbody.innerHTML = '';
+    tbody.appendChild(frag);
 
     const totals = getCycleTotals();
     const startLabel = cycleState.entries.length > 0 ? cycleState.entries[0].date : '-';
