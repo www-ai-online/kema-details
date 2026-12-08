@@ -78,6 +78,7 @@
     padding: 2px 5px;
     border-radius: 3px;
     font-weight: bold;
+    cursor: pointer;
   }
   .container {
     display: none;
@@ -519,7 +520,7 @@
       <input type="text" inputmode="decimal" id="dailyBudgetInput" style="width: 55px;" value="600">
     </div>
     <div class="top-actions">
-      <span class="sync-badge" id="syncBadge">Drive: Ready</span>
+      <span class="sync-badge" id="syncBadge" onclick="connectGoogleDrive()">Drive: Ready</span>
       <button type="button" class="btn-top" onclick="openPinChangeModal()">PIN</button>
       <button type="button" class="btn-lock" onclick="lockApp()">Lock</button>
       <button type="button" class="btn-signout" onclick="signOutGoogleDrive()">Sign Out</button>
@@ -789,7 +790,6 @@
   let driveFileId = null;
   let tokenClient = null;
   let isDriveConnected = false;
-  let pendingTokenResolvers = [];
 
   (function setFoodAppIcon() {
     const c = document.createElement('canvas');
@@ -1029,9 +1029,8 @@
     }
   }
 
-  function resolveAllPendingTokens(token) {
-    const list = pendingTokenResolvers.splice(0, pendingTokenResolvers.length);
-    list.forEach(fn => fn(token));
+  function hasActiveToken() {
+    return Boolean(driveAccessToken && Date.now() < tokenExpiresAt);
   }
 
   function initGoogleTokenClient() {
@@ -1042,13 +1041,10 @@
         scope: DRIVE_SCOPE,
         callback: async (resp) => {
           if (resp.error || !resp.access_token) {
-            resolveAllPendingTokens(null);
+            document.getElementById('connectDriveBtn').disabled = false;
+            document.getElementById('driveStatusMsg').textContent = '';
             if (!isDriveConnected) {
-              document.getElementById('connectDriveBtn').disabled = false;
-              document.getElementById('driveStatusMsg').textContent = '';
-              if (!isLinkedFlagSet()) {
-                document.getElementById('pinMsg').textContent = 'Google Drive සම්බන්ධ වීම අවශ්‍යයි.';
-              }
+              document.getElementById('pinMsg').textContent = 'Google Drive සම්බන්ධ වීම අවශ්‍යයි.';
             } else {
               setSyncStatus('Drive: Tap to Sync', true);
             }
@@ -1058,49 +1054,16 @@
           const expiresInSec = Number(resp.expires_in) || 3500;
           driveAccessToken = resp.access_token;
           tokenExpiresAt = Date.now() + Math.max(60, expiresInSec - 120) * 1000;
-          const wasAlreadyConnected = isDriveConnected;
           isDriveConnected = true;
           setLinkedFlag(true);
 
-          resolveAllPendingTokens(driveAccessToken);
-
-          if (!wasAlreadyConnected) {
-            document.getElementById('connectDriveBtn').disabled = true;
-            document.getElementById('driveStatusMsg').textContent = 'Google Drive දත්ත පූරණය වෙමින්...';
-            await loadAllDataFromGoogleDrive();
-          } else {
-            await loadAllDataFromGoogleDrive(true);
-          }
+          document.getElementById('connectDriveBtn').disabled = true;
+          document.getElementById('driveStatusMsg').textContent = 'Google Drive දත්ත පූරණය වෙමින්...';
+          await loadAllDataFromGoogleDrive();
         }
       });
     }
     return true;
-  }
-
-  function refreshTokenSilently() {
-    return new Promise((resolve) => {
-      if (driveAccessToken && Date.now() < tokenExpiresAt) {
-        resolve(driveAccessToken);
-        return;
-      }
-      if (!initGoogleTokenClient()) {
-        resolve(null);
-        return;
-      }
-      pendingTokenResolvers.push(resolve);
-      try {
-        tokenClient.requestAccessToken({ prompt: '' });
-      } catch (_) {
-        resolveAllPendingTokens(null);
-      }
-    });
-  }
-
-  async function ensureValidAccessToken() {
-    if (driveAccessToken && Date.now() < tokenExpiresAt) {
-      return driveAccessToken;
-    }
-    return await refreshTokenSilently();
   }
 
   function connectGoogleDrive() {
@@ -1133,23 +1096,21 @@
     syncScreenVisibility();
   }
 
-  async function driveFetch(url, options = {}, allowRetry = true) {
-    const token = await ensureValidAccessToken();
-    if (!token) throw new Error('No Drive token');
+  async function driveFetch(url, options = {}) {
+    if (!hasActiveToken()) {
+      setSyncStatus('Drive: Tap to Sync', true);
+      throw new Error('Token not active');
+    }
 
     const headers = Object.assign({}, options.headers || {}, {
-      'Authorization': `Bearer ${token}`
+      'Authorization': `Bearer ${driveAccessToken}`
     });
     const res = await fetch(url, { ...options, headers });
 
-    if (res.status === 401 && allowRetry) {
+    if (res.status === 401) {
       driveAccessToken = null;
       tokenExpiresAt = 0;
-      const newToken = await refreshTokenSilently();
-      if (newToken) {
-        return driveFetch(url, options, false);
-      }
-      setSyncStatus('Drive: Re-auth needed', true);
+      setSyncStatus('Drive: Tap to Sync', true);
       throw new Error('Drive session expired');
     }
 
@@ -1184,7 +1145,12 @@
     return true;
   }
 
-  async function loadAllDataFromGoogleDrive(silentBackground = false) {
+  async function loadAllDataFromGoogleDrive() {
+    if (!hasActiveToken()) {
+      setSyncStatus('Drive: Tap to Sync', true);
+      return;
+    }
+
     try {
       const isNew = await findOrCreateDriveFile();
       if (!isNew && driveFileId) {
@@ -1205,24 +1171,22 @@
       setSyncStatus('Drive: Saved ✓');
       if (isUnlocked) {
         renderUI();
-      } else if (!silentBackground) {
+      } else {
         syncScreenVisibility();
       }
     } catch (err) {
-      if (!silentBackground) {
-        document.getElementById('pinMsg').textContent = 'Google Drive දත්ත ලබා ගැනීම අසාර්ථකයි. නැවත උත්සාහ කරන්න.';
-        document.getElementById('driveStatusMsg').textContent = '';
-        document.getElementById('connectDriveBtn').style.display = 'block';
-        document.getElementById('connectDriveBtn').disabled = false;
-      } else {
-        setSyncStatus('Drive: Sync Pending', true);
-      }
+      setSyncStatus('Drive: Tap to Sync', true);
     }
   }
 
   let saveQueuePromise = Promise.resolve();
   function syncAllDataToGoogleDrive() {
     savePinCheckCache(storedPin, storedMasterPin);
+
+    if (!hasActiveToken()) {
+      setSyncStatus('Drive: Tap to Sync', true);
+      return Promise.resolve();
+    }
 
     const snapshot = {
       pin: storedPin,
@@ -1250,7 +1214,7 @@
         });
         setSyncStatus('Drive: Saved ✓');
       } catch (e) {
-        setSyncStatus('Drive: Save Error', true);
+        setSyncStatus('Drive: Tap to Sync', true);
       }
     });
     return saveQueuePromise;
@@ -1336,6 +1300,7 @@
     if (isUnlocked) {
       pinScreen.style.display = 'none';
       mainScreen.style.display = 'block';
+      setSyncStatus(hasActiveToken() ? 'Drive: Saved ✓' : 'Drive: Tap to Sync', !hasActiveToken());
       renderUI();
     } else {
       mainScreen.style.display = 'none';
@@ -1389,8 +1354,10 @@
       savePinCheckCache(storedPin, storedMasterPin);
       isUnlocked = true;
       syncScreenVisibility();
-      await loadAllDataFromGoogleDrive(true);
-      await syncAllDataToGoogleDrive();
+      if (hasActiveToken()) {
+        await loadAllDataFromGoogleDrive();
+        await syncAllDataToGoogleDrive();
+      }
       return;
     }
 
@@ -1401,7 +1368,9 @@
       pinMsg.textContent = '';
       isUnlocked = true;
       syncScreenVisibility();
-      loadAllDataFromGoogleDrive(true);
+      if (hasActiveToken()) {
+        loadAllDataFromGoogleDrive();
+      }
     } else {
       pinMsg.textContent = 'PIN අංකය වැරදියි.';
     }
@@ -1490,7 +1459,7 @@
     savePinCheckCache(storedPin, storedMasterPin);
     await syncAllDataToGoogleDrive();
     msg.className = 'ok-msg';
-    msg.textContent = 'Google Drive හි සුරැකුණි.';
+    msg.textContent = 'සුරැකුණි.';
     setTimeout(() => closePinChangeModal(), 700);
   }
 
