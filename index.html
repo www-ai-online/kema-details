@@ -72,14 +72,6 @@
     width: auto;
     margin-top: 6px;
   }
-  .sync-badge {
-    background: #dbeafe;
-    color: #1e3a8a;
-    padding: 2px 5px;
-    border-radius: 3px;
-    font-weight: bold;
-    cursor: pointer;
-  }
   .container {
     display: none;
     max-width: 520px;
@@ -514,7 +506,6 @@
       <input type="text" inputmode="decimal" id="dailyBudgetInput" style="width: 55px;" value="600">
     </div>
     <div class="top-actions">
-      <span class="sync-badge" id="syncBadge" onclick="connectGoogleDrive(true)">Drive: Saved ✓</span>
       <button type="button" class="btn-top" onclick="openPinChangeModal()">PIN</button>
       <button type="button" class="btn-signout" onclick="signOutGoogleDrive()">Sign Out</button>
     </div>
@@ -1032,21 +1023,12 @@
     }
   }
 
-  function setSyncStatus(text, isError = false) {
-    const badge = document.getElementById('syncBadge');
-    if (badge) {
-      badge.textContent = text;
-      badge.style.background = isError ? '#fee2e2' : '#dbeafe';
-      badge.style.color = isError ? '#991b1b' : '#1e3a8a';
-    }
-  }
-
   function hasActiveToken() {
     return Boolean(driveAccessToken && Date.now() < tokenExpiresAt);
   }
 
   async function captureAccountEmailHint(token) {
-    if (!token || getSavedEmailHint()) return;
+    if (!token) return;
     try {
       const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -1072,8 +1054,6 @@
             document.getElementById('driveStatusMsg').textContent = '';
             if (!isDriveConnected && !isLinkedFlagSet()) {
               document.getElementById('pinMsg').textContent = 'Google Drive සම්බන්ධ වීම අවශ්‍යයි.';
-            } else {
-              setSyncStatus('Drive: Saved ✓');
             }
             return;
           }
@@ -1111,9 +1091,6 @@
       document.getElementById('driveStatusMsg').textContent = 'Google Drive සම්බන්ධ වෙමින්...';
       if (hintEmail) {
         requestConfig.hint = hintEmail;
-        requestConfig.prompt = '';
-      } else {
-        requestConfig.prompt = '';
       }
     } else {
       requestConfig.prompt = 'none';
@@ -1165,7 +1142,6 @@
 
   async function driveFetch(url, options = {}) {
     if (!hasActiveToken()) {
-      setSyncStatus('Drive: Saved ✓');
       throw new Error('Token not active');
     }
 
@@ -1177,7 +1153,6 @@
     if (res.status === 401) {
       driveAccessToken = null;
       tokenExpiresAt = 0;
-      setSyncStatus('Drive: Saved ✓');
       throw new Error('Drive session expired');
     }
 
@@ -1214,7 +1189,6 @@
 
   async function loadAllDataFromGoogleDrive() {
     if (!hasActiveToken()) {
-      setSyncStatus('Drive: Saved ✓');
       return;
     }
 
@@ -1235,15 +1209,12 @@
       document.getElementById('driveStatusMsg').textContent = 'Google Drive සම්බන්ධයි ✓';
       document.getElementById('connectDriveBtn').style.display = 'none';
       document.getElementById('pinScreenSignOutBtn').style.display = 'inline-block';
-      setSyncStatus('Drive: Saved ✓');
       if (isUnlocked) {
         renderUI();
       } else {
         syncScreenVisibility();
       }
-    } catch (err) {
-      setSyncStatus('Drive: Saved ✓');
-    }
+    } catch (_) {}
   }
 
   let saveQueuePromise = Promise.resolve();
@@ -1251,7 +1222,6 @@
     savePinCheckCache(storedPin, storedMasterPin);
 
     if (!hasActiveToken()) {
-      setSyncStatus('Drive: Saved ✓');
       return Promise.resolve();
     }
 
@@ -1273,16 +1243,12 @@
           await findOrCreateDriveFile();
         }
         if (!driveFileId) return;
-        setSyncStatus('Drive: Saving...');
         await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=media`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: payload
         });
-        setSyncStatus('Drive: Saved ✓');
-      } catch (e) {
-        setSyncStatus('Drive: Saved ✓');
-      }
+      } catch (_) {}
     });
     return saveQueuePromise;
   }
@@ -1367,7 +1333,6 @@
     if (isUnlocked) {
       pinScreen.style.display = 'none';
       mainScreen.style.display = 'block';
-      setSyncStatus('Drive: Saved ✓');
       renderUI();
     } else {
       mainScreen.style.display = 'none';
